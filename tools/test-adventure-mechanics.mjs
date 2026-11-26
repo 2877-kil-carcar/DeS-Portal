@@ -7,7 +7,11 @@
 // 公開後の見直しの検査：となり合う 2 つの箱の境目からの脱出・段から押し落とした重い箱・のこぎりの上の箱・壁に張りついたまま跳ぶ・飛んでいる間の舵。
 // 板張り（重い箱で割れる戸口・床のふた。部屋の知らせで割る w.smash）。
 // 水・水門・帆のいかだ（ファイルの最後。浮かぶ箱・沈む人・いかだの向きと止まる所・あとから入った端末）。
+// 雪：ゆきだま・雪の床・うすい氷（「── 雪 ──」の印から。FPS の指定によらず、検査の中で毎秒 60・30・20 コマをまわす。2 つの端末・あとから入った端末・2〜4 人も）。
 // 最後に、ステージの点検（tools/lint-adventure.mjs）が、わざと入れたまちがいを見つけることも確かめる。
+// たいまつ・氷の壁・つらら（熱で、とける・落ちる。部屋の知らせ・あとから入った端末・2〜4 人のいたずら・点検）。
+// かんらんしゃ・メリーゴーラウンド（回るもの。「── かんらんしゃ・メリーゴーラウンド」の印から 9 つ：乗り降り・箱・条件と部屋の知らせ・あとから入った端末・2〜4 人のいたずら・点検）。
+// ステージ 7・8 の見直しの検査（ファイルの最後の 5 つ：ベルトの上で重なった箱・回る床の上での体の向き・乗り場の縁とゴンドラ・ななめに転がすゆきだま・さがっているつららの重さ）。
 // 使い方：node tools/test-adventure-mechanics.mjs          … 毎秒 60 コマで
 //         FPS=20 node tools/test-adventure-mechanics.mjs   … 遅い端末のコマ数で
 import assert from 'node:assert/strict';
@@ -1393,4 +1397,1073 @@ group('帆のいかだ：はじめからいかだの上のせんぷうき箱は�
   b.place(-5, 1.25, 0.6); b.tick(); b.face(f.x, f.z); assert.equal(p.grabStart(), f);   // いかだの上で持ち上げる
   b.place(-10, 2.4, 0); run(b, 10);                                                  // 持ったまま岸へ上がって、10 秒
   assert.ok(f.held && !home(), '持っている間に、いかだのせんぷうき箱が戻った');
+});
+
+/* ── 雪：ゆきだま・雪の床・うすい氷 ──
+   どの検査も、この中で毎秒 60・30・20 コマをまわす（FPS の指定によらない）。部屋は、ページと同じやり方をまねる：
+   箱の知らせ { p, s } を 0.1 秒ごとに書き、受けた端末は場所へなめらかに寄せ（c.net）、大きさは w.resize で合わせる。うすい氷は何も送らない（全員の体の場所だけ） */
+import { makePlayer as snowPlayer, SNOWBALL, ballMass } from '../apps/gallery/adventure-world.js';
+const { snow, snowball, thinIce } = kit;
+// 端末 1 つぶん：世界と、その端末の人。friends は仲間の体 [x, y, z, 重さ]（体の当たりも置く）
+const snowSim = (o, fps) => {
+  const w = makeWorld({ name: '雪の検査', kill: -12, boxes: [], plates: [], movers: [], crates: [], cps: [CP(0, 0, 0)], goal: { x: 99, y: 0, z: 99 }, ...o }), p = snowPlayer(w);
+  const s = { w, p, fps, friends: [], t: 0, falls: 0 };
+  s.tick = (mx = 0, mz = 0, drag) => {
+    s.t += 1 / fps;
+    w.extra = s.friends.map(q => ({ x0: q[0] - 0.25, x1: q[0] + 0.25, z0: q[2] - 0.25, z1: q[2] + 0.25, y0: q[1], y1: q[1] + 1.3, friend: true }));
+    w.step(1 / fps, s.t * 1000, [[p.x, p.y, p.z, p.carry && !p.carry.heavy ? 2 : 1], ...s.friends]); p.step(1 / fps, mx, mz, drag);
+    s.falls += p.events.includes('fell'); p.events.length = 0;
+  };
+  s.run = (sec, mx, mz, drag) => { for (let i = 0; i < Math.round(sec * fps); i++) s.tick(mx, mz, drag); };
+  s.until = (what, pred, mx, mz, sec = 30) => { for (let i = 0; !pred(); i++) { assert.ok(i < sec * fps, `「${what}」にならない（毎秒 ${fps} コマ） (${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)})`); s.tick(mx, mz); } };
+  s.place = (x, y, z, ry = Math.PI / 2) => { p.grabEnd(); Object.assign(p, { x, y, z, ry, vy: 0, hvx: 0, hvz: 0, kvx: 0, kvz: 0, grounded: true, flung: false }); };
+  s.grab = i => { s.tick(); assert.equal(p.grabStart(), w.crates[i], `箱 ${i} をつかめない（毎秒 ${fps} コマ）`); };
+  s.place(0, 0, 0); return s;
+};
+const eachFps = check => { for (const fps of [60, 30, 20]) check(fps); };
+const put = (w, c, x, y, z, s) => { Object.assign(c, { x, y, z, vy: 0 }); if (s) w.resize(c, s); else w.fit(c); };
+
+group('ゆきだま：雪の床の上で転がした長さだけ太る（4m で 1m、8m で 1.4m、12m で 1.8m）。石の上では太らない。大きさで重さが変わる。落とすと、小さくなって元の場所へ戻る', () => eachFps(fps => {
+  // 石の床（x -12〜0）の東に雪の床（x 0〜18）。その先は空
+  const s = snowSim({ boxes: [B(-6, 0, 0, 12, 8, 1), snow(B(9, 0, 0, 18, 8, 1))], plates: [WP(-9, 0, 0, 2), WP(-9, 0, 3, 3), WP(-9, 0, -3, 4)], crates: [snowball(-4, 0, 0)] }, fps), { w, p } = s, c = w.crates[0];
+  s.place(-4.9, 0, 0); s.grab(0);
+  s.until('玉のまん中が、雪の床の手前まで来る', () => c.x > -0.3, 1, 0);
+  assert.equal(c.s, 0.6, `石の上で太った (${c.s})`);
+  s.until('玉が雪の床に入る', () => c.s > 0.6, 1, 0);
+  const from = p.x, gap = c.x - c.s / 2 - p.x, walked = size => { s.until(`${size}m まで太る`, () => c.s >= size, 1, 0); return p.x - from; };
+  for (const [size, d] of [[1, 4], [1.4, 8], [1.8, 12]]) { const got = walked(size); assert.ok(near(got, d, 0.1), `${size}m になるまでに転がした長さが ${got.toFixed(2)}m（${d}m のはず。毎秒 ${fps} コマ）`); }
+  assert.ok(near(c.x - c.s / 2 - p.x, gap, 0.01), `太った玉が、押している人に重なった／離れた (${(c.x - c.s / 2 - p.x).toFixed(2)}・はじめ ${gap.toFixed(2)})`);
+  s.run(1, 1, 0); assert.equal(c.s, SNOWBALL.max, '1.8m より太った');
+  s.run(1, -1, 0); assert.ok(p.carry === c && c.s === 1.8, '引いたら手が離れた／大きさが変わった');
+  // 重さ：おもさ板 need 2・3・4 が押される大きさ
+  p.grabEnd(); s.place(-11, 0, 3.5);
+  for (const [size, wt] of [[0.6, 1], [0.99, 1], [1, 2], [1.39, 2], [1.4, 3], [1.79, 3], [1.8, 4]]) {
+    assert.equal(ballMass(size), wt);
+    for (const k of w.plates) { put(w, c, k.x, 0, k.z, size); s.run(0.6); assert.equal(k.down, wt >= k.need, `${size}m の玉で、need ${k.need} のおもさ板が${k.down ? '押された' : '押されない'}`); }
+  }
+  // 雪の床の東の縁から押し落とす：小さくなって、元の場所へ戻る（場所を知らせる c.moved が立つ）
+  put(w, c, 16, 0, 0, 1.8); s.run(0.2); s.place(14.4, 0, 0); s.grab(0); c.moved = false;
+  s.until('落ちた玉が、元の場所へ戻る', () => near(c.x, -4) && c.y === 0, 1, 0, 12);
+  assert.ok(c.s === 0.6 && c.moved && !p.carry, `戻った玉が小さくなっていない／知らせが立たない／手が離れていない (${c.s})`);
+}));
+
+group('ゆきだま：1m 以上で板張りを割る。玉は踏み台（上から跳んでつかめば、玉の大きさ＋2.4m の段に届く）。せまい通路・低い天井の下では、すき間いっぱいまでしか太らない', () => eachFps(fps => {
+  const door = planks(B(6, 3, 0, 0.6, 4, 3));                                        // x 5.7〜6.3 の戸口
+  let s = snowSim({ boxes: [B(0, 0, 0, 24, 8, 1), door], crates: [snowball(3, 0, 0)] }, fps), { w, p } = s, c = w.crates[0];
+  put(w, c, 4, 0, 0, 0.98); s.place(3, 0, 0); s.grab(0); s.run(2, 1, 0);            // 0.98m：押しつけても割れない（石の床なので、太らない）
+  assert.ok(!w.broken.size && c.s < 1 && c.x < 5.3, `1m 未満の玉で板張りが割れた (${c.s}, x=${c.x})`);
+  put(w, c, 4, 0, 0, 1); s.place(3, 0, 0); s.grab(0); s.until('1m の玉で板張りが割れる', () => w.broken.has(1), 1, 0, 3);
+  assert.deepEqual(w.smashed, [1]);
+  // 踏み台：1.8m の玉には、跳んでつかめば登れる。玉の上から、4.2m（1.8＋2.4）の段によじ登れる。0.6m の玉の上からは届かない
+  for (const [size, ok] of [[1.8, true], [0.6, false]]) {
+    s = snowSim({ boxes: [snow(B(0, 0, 0, 24, 8, 1)), B(12, 4.2, 0, 16, 8, 4.2)], crates: [snowball(3, 0, 0)] }, fps); ({ w, p } = s); c = w.crates[0];
+    put(w, c, 4 - size / 2 - 0.05, 0, 0, size); s.place(c.x - size / 2 - 0.5, 0, 0); s.tick();
+    p.jump(); p.grabStart(); s.run(3, 1, 0); p.grabEnd(); s.run(0.3);
+    assert.ok(near(p.y, size) && p.on === c.box, `${size}m の玉の上に登れない (y=${p.y.toFixed(2)})`);
+    s.place(c.x, size, 0); s.tick(); p.jump(); p.grabStart(); s.run(4, 1, 0); p.grabEnd();
+    assert.equal(near(p.y, 4.2), ok, `${size}m の玉の上から、4.2m の段に${ok ? '登れない' : '登れてしまう'} (y=${p.y.toFixed(2)})`);
+  }
+  // 幅 1.2m の通路（z -0.6〜0.6）と、高さ 1.5m の天井の下：すき間より太らず、押しても引いても動く
+  for (const [walls, limit] of [[[B(6, 3, 2.1, 12, 3, 3), B(6, 3, -2.1, 12, 3, 3)], 1.2], [[B(6, 3.5, 0, 12, 8, 2)], 1.5]]) {
+    s = snowSim({ boxes: [snow(B(0, 0, 0, 30, 8, 1)), ...walls], crates: [snowball(1, 0, 0)] }, fps); ({ w, p } = s); c = w.crates[0];
+    s.place(0.1, 0, 0); s.grab(0); s.run(9, 1, 0);
+    assert.ok(c.s <= limit + 1e-9 && c.s > limit - 0.02 && c.x > 9 && !w.wall(c.x, c.z, c.y, c.box, c.s / 2, c.s), `すき間 ${limit}m で、玉が ${c.s.toFixed(3)}m になった／壁に重なった／進まない (x=${c.x.toFixed(2)})`);
+    const x = c.x; s.run(2, -1, 0); assert.ok(c.x < x - 1.5, 'すき間いっぱいの玉を、引きもどせない');
+  }
+}));
+
+group('ゆきだま（2〜4 人）：上に乗った仲間・横で一緒に押す仲間がいても太る。のせた箱は、太る玉に持ち上げられる。つかんで引かれる人は、太った玉の中に入らない', () => eachFps(fps => {
+  const s = snowSim({ boxes: [snow(B(0, 0, 0, 40, 8, 1))], crates: [snowball(-10, 0, 0), { x: 5, y: 0, z: 3, s: 0.8 }] }, fps), { w, p } = s, c = w.crates[0], lid = w.crates[1];
+  s.place(-10.9, 0, 0); s.grab(0);
+  for (let i = 0; i < 14 * fps; i++) {                                              // 仲間 3 人：玉の上（玉について歩く）・玉の北どなり（一緒に押している）・押している人のすぐ後ろ
+    s.friends = [[c.x, c.y + c.s, c.z, 1], [c.x, 0, c.z + c.s / 2 + 0.3, 1], [p.x - 0.6, 0, p.z, 1]];
+    s.tick(1, 0);
+  }
+  assert.equal(c.s, 1.8, `仲間が乗っている・横にいると、太らない (${c.s})`);
+  // のせた軽い箱：太る玉に持ち上げられる（横へは運ばれない。ふつうの重い箱と同じ）
+  put(w, c, 0, 0, 0, 1); put(w, lid, 0.1, 1, 0); s.place(-0.9, 0, 0); s.grab(0); s.run(0.5, 1, 0);
+  assert.ok(c.s > 1.02 && lid.on === c.box && lid.y === c.y + c.s, `玉の上の箱が、太る玉に持ち上げられない (箱 ${lid.y.toFixed(3)}・玉 ${c.s.toFixed(3)})`);
+  // つかんで引かれる 2 人め（'follow'）：つかんだときは 0.6m の玉のすぐ横。玉が 1.8m になっても、体は玉の外（玉の半分＋体の半径）
+  const s2 = snowSim({ boxes: [snow(B(0, 0, 0, 40, 8, 1))], crates: [snowball(0, 0, 0)] }, fps), q = s2.p, c2 = s2.w.crates[0];
+  s2.place(0, 0, -0.7, 0); s2.grab(0); s2.w.resize(c2, 1.8); s2.run(0.5, 0, 0, 'follow');
+  assert.ok(q.carry === c2 && near(Math.hypot(q.x - c2.x, q.z - c2.z), 1.2), `引かれる人が、太った玉の中にいる／手が離れた (${Math.hypot(q.x - c2.x, q.z - c2.z).toFixed(2)})`);
+}));
+
+group('ゆきだまの部屋の知らせ：大きさ s は、転がしている人の端末だけが決め、箱の知らせ { p, s } で全員にそろう（あとから入った端末も。受けた端末は、自分では太らせない）。落として戻ったことも伝わる', () => eachFps(fps => {
+  const st = { boxes: [snow(B(0, 0, 0, 30, 8, 1))], plates: [WP(8, 0, 0, 3)], crates: [snowball(-10, 0, 0)] };
+  const a = snowSim(st, fps), b = snowSim(st, fps), ca = a.w.crates[0], cb = b.w.crates[0];
+  let sent = null, net = null;
+  const frame = (mx, mz) => {
+    a.friends = [[b.p.x, b.p.y, b.p.z, 1]]; b.friends = [[a.p.x, a.p.y, a.p.z, 1]];
+    a.tick(mx, mz);
+    if (Math.round(a.t * fps) % Math.round(fps / 10) === 0 && ca.moved && ca.on) { ca.moved = false; sent = JSON.parse(JSON.stringify({ p: [ca.x, ca.y, ca.z].map(v => Math.round(v * 100) / 100), s: ca.s })); net = sent; b.w.resize(cb, sent.s); }
+    if (net) { const k = 1 - Math.exp(-14 / fps); cb.x += (net.p[0] - cb.x) * k; cb.z += (net.p[2] - cb.z) * k; if (Math.abs(net.p[1] - cb.y) > 0.5) { cb.y = net.p[1]; cb.vy = 0; } if (Math.hypot(net.p[0] - cb.x, net.p[2] - cb.z) < 0.01) net = null; b.w.fit(cb); }
+    b.tick();
+  };
+  b.place(-10, 0, 3); a.place(-10.9, 0, 0); a.grab(0);
+  for (let i = 0; i < 16 * fps && ca.x < 8; i++) frame(1, 0);                        // 雪の上を 18m 転がして、おもさ板（need 3）の上へ
+  a.p.grabEnd(); for (let i = 0; i < 2 * fps; i++) frame(0, 0);
+  assert.ok(ca.s === 1.8 && cb.s === ca.s && near(cb.x, ca.x, 0.03), `仲間の端末の玉が、同じ大きさ・場所でない (${ca.s}・${cb.s}, x ${ca.x.toFixed(2)}・${cb.x.toFixed(2)})`);
+  assert.ok(a.w.plates[0].down && b.w.plates[0].down, '大きな玉が、どちらかの端末でおもさ板を押していない');
+  const late = snowSim(st, fps), cl = late.w.crates[0];                             // あとから入った端末：残っている知らせを 1 つ読むだけ
+  Object.assign(cl, { x: sent.p[0], y: sent.p[1], z: sent.p[2] }); late.w.resize(cl, sent.s); late.place(-10, 0, -3); late.run(1);
+  assert.ok(cl.s === ca.s && near(cl.x, ca.x, 0.01) && late.w.plates[0].down, `あとから入った端末の玉がちがう (${cl.s}, x=${cl.x})`);
+  for (const bad of [NaN, -3, 99, 'x', null]) { late.w.resize(cl, bad); assert.ok(cl.s >= 0.6 && cl.s <= 1.8, `おかしな知らせ ${bad} で、玉の大きさがこわれた (${cl.s})`); }
+  // 東の縁（x 15）から落とす：転がしていた端末の玉が戻り、その知らせで仲間の端末も小さい玉が元の場所に
+  a.place(ca.x - 1.5, 0, 0); a.grab(0);
+  for (let i = 0; i < 14 * fps && !(near(ca.x, -10) && ca.on); i++) frame(1, 0);
+  for (let i = 0; i < 2 * fps; i++) frame(0, 0);
+  assert.ok(ca.s === 0.6 && cb.s === 0.6 && near(cb.x, -10, 0.03) && cb.y === 0, `落として戻った玉が、仲間の端末でそろわない (${cb.s}, ${cb.x.toFixed(2)}, ${cb.y})`);
+}));
+
+group('うすい氷：重さ 1（手ぶらの 1 人）は渡れる。重さ 2 以上（2 人・箱を持った人・重い箱・1m 以上のゆきだま・肩車・持ち上げた仲間）は 0.8 秒のひびのあと割れ、4 秒で戻る。量り方は、おもさ板と同じ決まり', () => eachFps(fps => {
+  // 西の岸（x -12〜0）・うすい氷（x 0〜8）・東の岸（x 8〜20）。岸の上のおもさ板（need 2）と比べる
+  const st = () => ({ cps: [CP(-9, 0, 0)], boxes: [B(-6, 0, 0, 12, 8, 1), B(14, 0, 0, 12, 8, 1)], movers: [thinIce(4, 0, 0, 8, 8)], plates: [WP(-6, 0, 0, 2)],
+    crates: [{ x: -3, y: 0, z: 2, s: 0.8 }, { x: -3, y: 0, z: -2, s: 1.4, heavy: true, solo: true }, snowball(-9, 0, -3), cart(-9, 0, 3, 'x', -9.5, -8.5)] });
+  let s = snowSim(st(), fps), { w, p } = s, m = w.movers[0];
+  s.place(-1, 0, 0); s.until('1 人で東の岸へ渡る', () => p.x > 8.5 && p.grounded, 1, 0, 8);
+  assert.ok(m.clock === 0 && !m.gone && !s.falls, '手ぶらの 1 人で、ひびが入った');
+  s.place(4, 0, 0); s.tick(); assert.ok(p.on === m.box && p.on.ice, 'うすい氷の上が、氷（滑る床）になっていない');
+  // 重さ 2 以上になる置き方ごとに：ひびが入ってから 0.8 秒（＋1 コマ）で割れ、ひびから 4.8 秒で戻る。割れている間は、当たりがない
+  const cases = {
+    '2 人': s => { s.friends = [[5, 0, 1, 1]]; },
+    '軽い箱を持った 1 人（重さ 2 の体）': s => { s.place(-2.2, 0, 2, -Math.PI / 2); s.grab(0); Object.assign(s.p, { x: 4, z: 0 }); },
+    '軽い箱を置いて、そばに立つ': s => { put(s.w, s.w.crates[0], 5, 0, 2); },
+    '重い箱だけ': s => { s.place(-1, 0, 0); put(s.w, s.w.crates[1], 4, 0, 0); },
+    '1m のゆきだまだけ': s => { s.place(-1, 0, 0); put(s.w, s.w.crates[2], 4, 0, 0, 1); },
+    '小さいゆきだまと、押している人': s => { put(s.w, s.w.crates[2], 4.9, 0, 0); },
+    '肩車（仲間の頭の上に立つ）': s => { s.place(-1, 0, 0); s.friends = [[4, 0, 0, 1], [4, 1.3, 0, 1]]; },
+    '仲間を持ち上げている人': s => { s.place(-1, 0, 0); s.friends = [[4, 0, 0, 1], [4.75, 0.9, 0, 1]]; },
+    '氷の上を跳んで通る人と、立っている人': s => { s.friends = [[2, 1.1, 0, 1]]; },
+  };
+  for (const [name, set] of Object.entries(cases)) {
+    s = snowSim(st(), fps); ({ w, p } = s); m = w.movers[0]; s.place(4, 0, 0); set(s);
+    s.tick(); assert.ok(m.clock > 0 && !m.gone, `${name}：ひびが入らない`);
+    const t0 = s.t - 1 / fps; s.until(`${name}：割れる`, () => m.gone, 0, 0, 2);
+    assert.ok(s.t - t0 > 0.79 && s.t - t0 < 0.8 + 1.5 / fps && !w.list.includes(m.box), `${name}：割れるまで ${(s.t - t0).toFixed(2)} 秒（0.8 秒のはず）`);
+    const on = p.x > 0 && p.x < 8;
+    s.friends = []; s.until(`${name}：戻る`, () => !m.gone, 0, 0, 6);
+    assert.ok(near(s.t - t0, 4.8, 1.5 / fps) && m.clock === 0 && w.list.includes(m.box), `${name}：戻るまで ${(s.t - t0).toFixed(2)} 秒（4.8 秒のはず）`);
+    if (on) assert.equal(s.falls, 1, `${name}：割れた氷の上の人が落ちない`);
+    s.place(-1, 0, 0); s.run(1); assert.ok(m.clock === 0, `${name}：戻った氷に、また、ひびが入った`);
+  }
+  // 割れない置き方：小さいゆきだまだけ・軽い箱だけ・台車（どこでも重さ 0）と 1 人・1 人で跳びはねる・岸の縁（氷の 0.15m 手前〜0.1m 先）にある重いもの
+  for (const [name, set] of Object.entries({
+    '岸の縁に置いた 1.8m のゆきだま（まん中が、氷へ 0.1m はみ出ている）': s => { s.place(-3, 0, 0); put(s.w, s.w.crates[2], 0.1, 0, 0, 1.8); },
+    '岸の縁に立つ、軽い箱を持った人と仲間': s => { s.place(-2.2, 0, 2, -Math.PI / 2); s.grab(0); Object.assign(s.p, { x: -0.05, z: 0 }); s.friends = [[0.1, 0, 2, 2]]; },
+    '小さいゆきだまだけ': s => { s.place(-1, 0, 0); put(s.w, s.w.crates[2], 4, 0, 0, 0.99); }, '軽い箱だけ': s => { s.place(-1, 0, 0); put(s.w, s.w.crates[0], 4, 0, 0); },
+    '台車と 1 人': s => { const c = s.w.crates[3]; c.rail.min = c.rail.max = c.x = 5; s.w.fit(c); }, '1 人で跳びはねる': s => { s.p.jump(); } })) {
+    s = snowSim(st(), fps); ({ w, p } = s); m = w.movers[0]; s.place(4, 0, 0); set(s); s.run(2);
+    assert.ok(m.clock === 0 && !m.gone, `${name}：割れた`);
+  }
+  // 一度ひびが入ったら、すぐ軽くなっても割れる
+  s = snowSim(st(), fps); ({ w, p } = s); m = w.movers[0]; s.place(4, 0, 0); s.friends = [[5, 0, 0, 1]]; s.tick(); s.friends = []; s.run(1.2);
+  assert.ok(m.gone && p.y < -0.5, 'ひびが入ったあと、軽くなったら割れなかった');
+  // おもさ板と同じ決まり：岸のおもさ板（need 2）を押す置き方は、氷の上でも、ひびを入れる
+  for (const set of [s => { s.friends = [[0.5, 0, 1, 1]]; }, s => { put(s.w, s.w.crates[1], 0, 0, 0); s.place(-1, 0, 6); }, s => { put(s.w, s.w.crates[2], 0, 0, 0, 1.4); s.place(-1, 0, 6); }, s => { put(s.w, s.w.crates[0], 0.5, 0, 1); }, s => { put(s.w, s.w.crates[2], 0.5, 0, 1, 0.8); }]) {
+    for (const [dx, hit] of [[-6, () => w.plates[0].down], [4, () => m.clock > 0]]) {
+      s = snowSim(st(), fps); ({ w, p } = s); m = w.movers[0]; s.place(0, 0, 0); set(s);
+      p.x += dx; for (const f of s.friends) f[0] += dx; for (const c of w.crates) if (!c.rail) { c.x += dx; w.fit(c); }
+      s.tick(); assert.ok(hit(), `おもさ板と、うすい氷の量り方がちがう（${dx < 0 ? 'おもさ板が押されない' : '氷にひびが入らない'}）`);
+    }
+  }
+}));
+
+group('うすい氷：荷物を持った人が走りこんで、割れる直前に跳んでも、5.4m の氷は渡れない（4.4m までは渡れてしまう）。小さく分けた氷は、1 枚ごとに 0.8 秒ある', () => eachFps(fps => {
+  const cross = (W, tiles = 1) => {                                                 // 幅 W の氷を tiles 枚に分けて、岸から助走して渡れるか（跳ぶコマを、ひびが入ってから 0〜1.2 秒のすべてでためす）
+    for (let j = 0; j <= fps * 1.2; j++) {
+      const s = snowSim({ cps: [CP(-9, 0, 0)], boxes: [B(-6, 0, 0, 12, 8, 1), B(W + 6, 0, 0, 12, 8, 1)], movers: Array.from({ length: tiles }, (_, i) => thinIce((i + 0.5) * W / tiles, 0, 0, W / tiles, 8)), crates: [{ x: -4, y: 0, z: 0, s: 0.8 }] }, fps), { w, p } = s;
+      s.place(-5, 0, 0); s.grab(0);
+      for (let i = 0, n = -1; i < 8 * fps && !s.falls; i++) {
+        if (n < 0 && w.movers[0].clock > 0) n = 0;
+        if (n >= 0 && n++ === j) p.jump();
+        s.tick(1, 0); if (p.grounded && p.x > W && p.carry) return true;
+      }
+    }
+    return false;
+  };
+  assert.ok(!cross(5.4) && !cross(4.7), '荷物を持った人が、5.4m（4.7m）のうすい氷を渡れてしまう');
+  assert.ok(cross(4.2), '検査の前提：4.2m の氷は、割れる直前に跳べば渡れる');
+  assert.ok(cross(9, 6), '検査の前提：1.5m ずつに分けた 9m の氷は、荷物を持って走りぬけられる（だから、1 枚で作る）');
+}));
+
+group('うすい氷の部屋：何も送らない。体の場所が 0.15 秒遅れて見える端末でも割れ、あとから入った端末も、氷が戻ればそろう', () => eachFps(fps => {
+  const st = { cps: [CP(-9, 0, 0)], boxes: [B(-6, 0, 0, 12, 8, 1), B(14, 0, 0, 12, 8, 1)], movers: [thinIce(4, 0, 0, 8, 8)] };
+  const a = snowSim(st, fps), b = snowSim(st, fps), ma = a.w.movers[0], mb = b.w.movers[0], lag = [], seen = { a: 0, b: 0 };
+  a.place(-1, 0, 1); b.place(-1, 0, -1);
+  let late = null;
+  for (let i = 0; i < 9 * fps; i++) {                                               // 2 人で並んで氷へ歩く。たがいの体は、0.15 秒前の場所に見える
+    lag.push([[a.p.x, a.p.y, a.p.z, 1], [b.p.x, b.p.y, b.p.z, 1]]); const old = lag[Math.max(0, lag.length - 1 - Math.round(0.15 * fps))];
+    a.friends = [old[1]]; b.friends = [old[0]];
+    const go = a.t < 2 ? 1 : 0; a.tick(go, 0); b.tick(go, 0);
+    if (ma.gone && !seen.a) seen.a = a.t; if (mb.gone && !seen.b) seen.b = b.t;
+    if (seen.a && !late && a.t > seen.a + 1) { late = snowSim(st, fps); late.place(-3, 0, 0); }   // 割れている間に入った端末：自分の世界では、氷はまだある
+    if (late) { late.friends = [old[0], old[1]]; late.tick(); }
+  }
+  assert.ok(seen.a && seen.b && Math.abs(seen.a - seen.b) < 0.3, `2 つの端末で、割れた時刻が ${Math.abs(seen.a - seen.b).toFixed(2)} 秒ずれた／割れていない`);
+  assert.ok(a.falls === 1 && b.falls === 1, `割れた氷の上の 2 人が、落ちていない (${a.falls}, ${b.falls})`);
+  for (const m of [ma, mb, late.w.movers[0]]) assert.ok(!m.gone && m.clock === 0, '氷が戻ったあと、端末ごとに氷の様子がちがう');
+}));
+
+group('雪の点検（lint）とつなぎ：雪の床のないゆきだま・下に床のあるうすい氷を見つける。ゆきだまは板張りを割れる箱に数える。つないでも、雪の印は残る', () => {
+  const st = edit => { const k = { name: '雪の点検', kill: -12, goal: { x: 0, y: 0, z: -9 }, cps: [CP(0, 0, 0, 'a')], plates: [], boxes: [B(0, 0, 0, 12, 12, 1), snow(B(0, 0, 9, 12, 6, 1)), planks(B(0, 3, 12.3, 4, 0.6, 3)), B(0, 0, -14, 12, 6, 1)],
+    movers: [thinIce(0, 0, -8.5, 12, 5)], crates: [snowball(0, 0, 8)] }; edit?.(k); return k; };
+  assert.deepEqual(lint(st()), []);
+  for (const [word, edit] of [['雪の床（snow）がない', k => { delete k.boxes[1].snow; }], ['うすい氷）の下 2.2m 以内', k => k.boxes.push(B(0, -1.5, -8.5, 4, 4, 1))], ['割れる重い箱', k => { k.crates = []; }]]) {
+    const found = lint(st(edit)); assert.ok(found.length === 1 && found[0].includes(word), `「${word}」だけを見つけるはずが：${JSON.stringify(found)}`);
+  }
+  assert.deepEqual(lint(st(k => k.boxes.push(B(0, -2.2, -8.5, 4, 4, 1)))), [], '2.2m 下の床が、まちがいと言われた');
+  const j = join(kit, { name: 'j', first: ['x', () => st()], second: ['y', () => st()], off: [100, 50], link: () => ({ boxes: [B(50, 0, 0, 80, 4, 1)], cps: [CP(50, 0, 0, 'l')] }) });
+  const w = makeWorld(j), far = w.crates[1], ice = w.movers[1];
+  assert.ok(far.snowball && near(far.x, 100) && w.groundBox(far.x, far.z, far.y, far.box)?.snow && ice.mode === 'thin' && ice.box.ice && near(ice.b.x0, 94), 'つないだ後半で、ゆきだま・雪の床・うすい氷の印や場所がおかしい');
+});
+
+// ── かんらんしゃ・メリーゴーラウンド（回るもの。FPS=60・30・20 のどれでも通ること） ──
+{
+  const { wheel, turntable } = kit;
+  const rotStage = o => ({ name: '回るものの検査', kill: -12, boxes: [floor], plates: [], movers: [], crates: [], cps: [CP(0, 0, -9)], goal: { x: 99, y: 0, z: 99 }, ...o });
+  const mid = b => [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+  const sameBox = (a, b, eps = 1e-6) => ['x0', 'x1', 'y0', 'y1', 'z0', 'z1'].every(k => near(a[k], b[k], eps));
+  const head = f => ({ x0: f[0] - 0.25, x1: f[0] + 0.25, z0: f[2] - 0.25, z1: f[2] + 0.25, y0: f[1], y1: f[1] + 1.3, friend: true });   // adventure.html が w.extra に入れる、仲間の体と同じ形
+  /* 部屋のまね：何台かの端末を、同じ時計で進める。down(t) は「時刻 t に、ふみ板（-9, 0, 9）に人がいるか」で、端末 k には lag ミリ秒遅れて見える。
+     条件が変わった端末（先頭の床の m.flip）は、ページと同じに知らせ（turn）を書き、0.1 秒後に、ほかの端末が w.spin で読む。add(lag, turn) は端末を足す（turn は、入ったときに残っていた知らせ） */
+  const rooms = (st, lead = 0) => {
+    const worlds = [], lags = [], flips = [], mail = [], api = { worlds, flips, now: 50000 };
+    api.add = (lag, turn) => { const w = makeWorld(st); if (turn) w.spin(lead, { ...turn }); worlds.push(w); lags.push(lag); flips.push(0); return w; };
+    api.sim = (seconds, down = () => false) => {
+      for (let i = 0; i < seconds * FPS; i++) {
+        api.now += 1000 / FPS;
+        while (mail.length && mail[0].at <= api.now) { const m = mail.shift(); worlds.forEach((w, k) => { if (k !== m.from) w.spin(lead, { ...m.turn }); }); }
+        worlds.forEach((w, k) => {
+          w.step(1 / FPS, api.now, down(api.now - lags[k]) ? [[-9, 0, 9, 1]] : []);
+          const m = w.movers[lead]; if (m.flip) { m.flip = false; flips[k]++; mail.push({ at: api.now + 100, from: k, turn: m.turn }); }
+        });
+      }
+    };
+    api.same = what => worlds.forEach((w, k) => {
+      w.movers.forEach((m, i) => assert.ok(sameBox(m.box, worlds[0].movers[i].box) && near(Math.sin(m.a), Math.sin(worlds[0].movers[i].a), 1e-6) && near(Math.cos(m.a), Math.cos(worlds[0].movers[i].a), 1e-6), `${what}：端末 ${k} の動く床 ${i} がそろわない`));
+      w.crates.forEach((c, i) => assert.ok(['x', 'y', 'z'].every(a => near(c[a], worlds[0].crates[i][a], 0.02)), `${what}：端末 ${k} の箱 ${i} がそろわない (${c.x}, ${c.y}, ${c.z} / ${worlds[0].crates[i].x}, ${worlds[0].crates[i].y}, ${worlds[0].crates[i].z})`));
+    });
+    return api;
+  };
+
+  group('かんらんしゃ：ゴンドラは水平のまま、等間隔で円を回る（いちばん下が low、てっぺんが low＋2r）。場所は時刻だけで決まり、途中から始めた端末でも同じ。axis と period の正負で、回る向きが変わる', () => {
+    const st = rotStage({ movers: [...wheel(0, 1, 4, 4, 4), ...wheel(0, 1, -6, 3, 3, { axis: 'x', period: -12000, w: 2, d: 2 })] });
+    assert.deepEqual(lint(st), []);
+    const a = makeWorld(st), b = makeWorld(st), T0 = 704000; let lo = 99, hi = -99;   // 704000 は 16000 の倍数：ゴンドラ 0 が、いちばん下
+    for (let i = 1; i <= 16 * FPS; i++) {
+      a.step(1 / FPS, T0 + i * 1000 / FPS, []); lo = Math.min(lo, a.movers[0].box.y1); hi = Math.max(hi, a.movers[0].box.y1);
+      for (const m of a.movers.slice(0, 4)) { const k = m.box, [x, z] = mid(k); assert.ok(near(x, 0, 1e-9) && near(Math.hypot(z - 4, k.y1 - 5), 4, 1e-9) && near(k.x1 - k.x0, 3, 1e-9) && near(k.y1 - k.y0, 0.5, 1e-9) && near(k.z1 - k.z0, 3, 1e-9), 'ゴンドラが円から外れた・形が変わった'); }
+    }
+    assert.ok(near(lo, 1, 0.01) && near(hi, 9, 0.01), `ゴンドラの床が low〜low＋2r を回らない (${lo}〜${hi})`);
+    for (let i = 0; i < 4; i++) { const p = a.movers[i].box, q = a.movers[(i + 1) % 4].box; assert.ok(near((mid(p)[1] - 4) * (mid(q)[1] - 4) + (p.y1 - 5) * (q.y1 - 5), 0, 1e-6), `ゴンドラ ${i} と次が、90 度離れていない`); }
+    b.step(0, T0 + 16000, []);                                                    // 途中から始めた端末：はじめの 1 コマ（dt が 0 でも）で同じ場所
+    a.movers.forEach((m, i) => assert.ok(sameBox(m.box, b.movers[i].box), `途中から始めた端末のゴンドラ ${i} が、同じ場所にない`));
+    const c = makeWorld(st); c.step(0, 200, []);
+    assert.ok(mid(c.movers[0].box)[1] > 4.01 && near(mid(c.movers[0].box)[0], 0, 1e-9), 'axis z（period が正）のゴンドラが、いちばん下で北へ動かない');
+    assert.ok(mid(c.movers[4].box)[0] < -0.01 && near(mid(c.movers[4].box)[1], -6, 1e-9), 'axis x（period が負）のゴンドラが、いちばん下で西へ動かない');
+  });
+
+  group('かんらんしゃ：横の乗り場から歩いて乗れる。乗った人と置いた箱は、ゴンドラの上の同じ所で 1 周する。てっぺんの横の足場へ、歩いて下りられる', () => {
+    const st = rotStage({ boxes: [floor, B(-3.2, 1, 4, 3, 3, 1), B(3.2, 9, 4, 3, 3, 0.5)], movers: wheel(0, 1, 4, 4, 4), crates: [{ x: -4.2, y: 1, z: 4.9, s: 0.8 }], cps: [CP(-3.2, 1, 4)] });
+    assert.deepEqual(lint(st), []);
+    const b = makeBot(st), { p, w } = b, g = w.movers[0], c = w.crates[0];
+    b.hop(0, 3.5); assert.equal(p.on, g.box, `乗り場からゴンドラへ歩いて乗れない ${b.where()}`);
+    run(b, 0.8);
+    const off = () => [p.x - mid(g.box)[0], p.z - mid(g.box)[1]], o0 = off();
+    move(c, mid(g.box)[0] + 0.9, g.box.y1, mid(g.box)[1] + 0.9); w.fit(c); b.tick(); b.tick();
+    const cz = c.z - mid(g.box)[1]; let top = 0;                                  // 置いた箱は、次のコマにゴンドラにのる（その 1 コマぶん、ずれる）
+    for (let i = 0; i < 16 * FPS; i++) { b.tick(); top = Math.max(top, p.y); assert.equal(p.on, g.box, `乗っている人が、ゴンドラから離れた ${b.where()}`); }
+    assert.ok(near(off()[0], o0[0], 0.01) && near(off()[1], o0[1], 0.01) && near(top, 9, 0.02) && b.falls === 0, `1 周の間に、ゴンドラの上でずれた (${off()} / ${o0}) てっぺん ${top}`);
+    assert.ok(c.on === g.box && near(c.x - mid(g.box)[0], 0.9, 0.01) && near(c.z - mid(g.box)[1], cz, 0.01) && near(c.y, g.box.y1, 0.01), `ゴンドラの上の箱が、一緒に回らない (${c.x}, ${c.y}, ${c.z})`);
+    b.wait('ゴンドラがてっぺんに来る', () => g.box.y1 > 8.8, 17);
+    b.go([3.2, 4]); assert.ok(near(p.y, 9) && b.falls === 0, `てっぺんの足場へ下りられない ${b.where()}`);
+  });
+
+  group('かんらんしゃ：条件（on）があれば、合っている間だけ回り、その場で止まる。2 台の端末（片方は 0.15 秒遅れて見える）と、止まっている間・回っている最中に入った端末が、知らせ（w.spin）で同じ角度にそろう。箱も同じゴンドラの同じ所', () => {
+    const st = rotStage({ plates: [P(-9, 0, 9)], movers: wheel(0, 1, 4, 4, 4, { on: [0] }), crates: [{ x: -9, y: 0, z: 0, s: 0.8 }] });
+    assert.deepEqual(lint(st), []);
+    const r = rooms(st), a = r.add(0), g = a.movers[0]; r.add(150);
+    r.sim(1);
+    assert.ok(near(g.box.y1, 1, 1e-9) && near(mid(g.box)[1], 4, 1e-9) && !g.turn, '押す前から回っている');
+    const t0 = r.now + 1000, t1 = t0 + 4000;
+    r.sim(7, t => t >= t0 && t < t1); r.same('4 秒押して放したあと');
+    assert.ok(near(g.turn.a, 0.25, 0.01) && !g.turn.run, `4 秒（1 周 16 秒の 1/4）押したのに、回った角度が 1/4 周でない (${g.turn.a})`);
+    assert.deepEqual(r.flips, [2, 2], '条件が変わった知らせは、変わったコマに 1 回ずつ');
+    const y = g.box.y1; r.sim(3); assert.ok(near(g.box.y1, y, 1e-9), '放したあとも回っている');
+    r.add(0, g.turn); r.sim(0.5); r.same('止まっている間に入った端末'); assert.equal(r.flips[2], 0, '入っただけの端末が、知らせを書いた');
+    const c = a.crates[0]; move(c, mid(g.box)[0] + 0.5, g.box.y1, mid(g.box)[1]); a.fit(c); r.sim(0.2);
+    assert.equal(c.on, g.box, '検査の前提：箱がゴンドラにのっている');
+    const rec = { p: [c.x - g.o[0], c.y - g.o[1], c.z - g.o[2]], m: 0 };              // ページの箱の知らせ（床からのずれと、床の番号）
+    for (const w of r.worlds.slice(1)) { const k = w.crates[0], m = w.movers[rec.m]; [k.x, k.y, k.z] = rec.p.map((v, i) => v + m.o[i]); k.on = m.box; w.fit(k); }
+    const t2 = r.now + 500; r.sim(2, t => t >= t2);
+    const d = r.add(0, g.turn), dc = d.crates[0], dm = d.movers[rec.m];             // 回っている最中に入った端末：まだ 1 コマも進めていない（床のずれは 0）。箱は、知らせの床にのせる
+    [dc.x, dc.y, dc.z] = rec.p.map((v, i) => v + dm.o[i]); dc.on = dm.box; d.fit(dc);
+    r.sim(3, t => t >= t2 && t < t2 + 4000); r.sim(1); r.same('回っている最中に入った端末');
+    assert.ok(dc.on === dm.box && c.on === g.box, '箱が、ゴンドラから落ちた');
+    assert.ok(near(g.turn.a, 0.5, 0.01), `2 回めの 4 秒で、半周にならない (${g.turn.a})`);
+    assert.deepEqual(r.flips, [4, 4, 2, 2]);
+  });
+
+  group('かんらんしゃ：軽い箱を持ったまま 1 周できる。仲間の頭の上の人は、上下にはついて行くが横へは運ばれず、頭からずり落ちてゴンドラの床に下りる。投げられてゴンドラに着地しても運ばれる。いちばん下のゴンドラの通り道に立っていても、はさまれない', () => {
+    const st = rotStage({ movers: wheel(0, 1, 4, 4, 4), crates: [{ x: -9, y: 0, z: 0, s: 0.8 }] });
+    let b = bot(st), { p, w } = b, g = w.movers[0], c = w.crates[0];
+    const board = (dx = 0, dz = 0) => { b.wait('ゴンドラ 0 が下に来る', () => near(g.box.y1, 1, 0.03), 17); b.place(mid(g.box)[0] + dx, g.box.y1, mid(g.box)[1] + dz); b.tick(); assert.equal(p.on, g.box); };
+    board(); move(c, p.x, p.y, p.z + 0.9); w.fit(c); b.tick(); b.face(c.x, c.z); assert.equal(p.grabStart(), c);
+    run(b, 16); assert.ok(p.carry === c && p.on === g.box && b.falls === 0, `箱を持ったまま 1 周できない ${b.where()}`);
+    p.grabEnd(); run(b, 1); assert.equal(c.on, g.box, '放した箱が、ゴンドラにのらない');
+
+    b = bot(st); ({ p, w } = b); g = w.movers[0];                                   // 仲間はゴンドラのまん中、自分はその頭の上
+    board(); b.friend = [p.x, p.y, p.z, 1]; w.extra = [head(b.friend)]; b.place(p.x, p.y + 1.3, p.z);
+    let onHead = 0, slid = null;
+    for (let i = 0; i < 16 * FPS; i++) { w.extra = [head(b.friend)]; b.tick(); if (p.on?.friend) onHead++; else slid ??= i / FPS; assert.ok([p.x, p.y, p.z].every(Number.isFinite)); }
+    assert.ok(slid < 1.5 && p.on === g.box && b.falls === 0, `頭の上の人が、ゴンドラの床に下りない（頭の上に ${onHead / FPS} 秒、${slid} 秒でずり落ちた） ${b.where()}`);
+
+    b = bot(st); ({ p, w } = b); g = w.movers[0];                                   // 投げられた（飛んでいる）人が、上がっていくゴンドラに着地する
+    b.wait('ゴンドラ 0 が 9 時に来る', () => near(g.box.y1, 5, 0.1) && mid(g.box)[1] > 4, 17);
+    Object.assign(p, { x: -1.4, y: g.box.y1 + 2.5, z: mid(g.box)[1], kvx: 2, kvz: 0, vy: 0, grounded: false, flung: true, on: null });
+    b.wait('着地', () => p.grounded, 4); assert.equal(p.on, g.box, `投げられた人が、ゴンドラに着地しない ${b.where()}`);
+    run(b, 3); assert.ok(p.on === g.box && b.falls === 0, '着地した人が、運ばれない');
+
+    b = bot(st); ({ p, w } = b);                                                    // いちばん下のゴンドラ（底 0.5）が頭の高さを通る床の上
+    b.place(0, 0, 4); run(b, 16);
+    assert.equal(b.falls, 0, '下に立っていた人が、やり直しになった');
+    const x = p.x, z = p.z; run(b, 1, -1, 0); assert.ok(Math.hypot(p.x - x, p.z - z) > 1, `ゴンドラの下から歩いて出られない ${b.where()}`);
+  });
+
+  group('メリーゴーラウンド：上の人と箱は、まん中のまわりを回る（場所も、体の向きも）。縁でも半径は変わらない。period が負なら逆回り。丸い床：四角の角には床がなく、横からは円の形で止まり、縁をつかんでよじ登れる', () => {
+    const st = rotStage({ movers: [turntable(0, 0.2, 0, 3), turntable(8, 0.2, 8, 2, { period: -4000 })], crates: [{ x: 9, y: 0.2, z: 8, s: 0.8 }, { x: 0, y: 0.2, z: 0, s: 0.8 }], cps: [CP(-9, 0, -9)] });
+    assert.deepEqual(lint(st), []);
+    let b = bot(st), { p, w } = b, [m, n] = w.movers, [c, k] = w.crates;
+    b.place(2, 0.2, 0); p.ry = 0; b.tick(); assert.equal(p.on, m.box);
+    run(b, 2);                                                                    // 1 周 8 秒の 1/4：東（+x）にいた人は、南（-z）へ。北を向いていた体は、東を向く
+    assert.ok(near(p.x, 0, 1e-6) && near(p.z, -2, 1e-6) && near(p.ry, Math.PI / 2, 1e-6) && near(p.y, 0.2), `1/4 周で、場所と向きが合わない (${p.x}, ${p.z}, 向き ${p.ry})`);
+    const [cx, cz] = [c.x - 8, c.z - 8]; run(b, 1);                               // 逆回り（1 周 4 秒）の 1/4
+    assert.ok(near(c.x - 8, -cz, 1e-6) && near(c.z - 8, cx, 1e-6) && near(Math.hypot(cx, cz), 1, 1e-6), `逆回りの床の箱が、合わない (${c.x}, ${c.z})`);
+    assert.ok(near(k.x, 0, 1e-9) && near(k.z, 0, 1e-9) && k.on === m.box, 'まん中の箱が動いた');
+    b.place(3.1, 0.2, 0); b.tick();                                               // 縁（半径より 0.1 外。足元の判定は 0.15 外まで）に立ったまま 3 周
+    for (let i = 0; i < 24 * FPS; i++) { b.tick(); assert.ok(p.on === m.box && near(Math.hypot(p.x, p.z), 3.1, 1e-6), `縁の人が、半径からずれた・落ちた ${b.where()}`); }
+    assert.equal(w.groundBox(2.2, 2.2, 0.2), m.box); assert.equal(w.groundBox(2.5, 2.5, 0.2), floor, '四角の角（円の外）に、床がある');
+
+    const drum = rotStage({ movers: [turntable(0, 2, 0, 3, { h: 2 })], cps: [CP(-9, 0, -9)] });   // 高さ 2 の太鼓（底は地面）
+    b = bot(drum); ({ p, w } = b); [m] = w.movers;
+    b.place(-6, 0, 0); run(b, 3, 1, 0); assert.ok(p.x <= -3.3 + 1e-9 && p.x > -3.3 - 0.15, `太鼓の横（半径＋体の半径）で止まらない (x=${p.x})`);   // 手前に残るすき間は、1 コマに進む長さまで
+    const edge = -Math.sqrt(3.3 ** 2 - 2.8 ** 2);
+    b.place(-2.8, 0, -6); run(b, 3, 0, 1); assert.ok(p.z <= edge + 1e-9 && p.z > edge - 0.15, `太鼓に、円の形で当たらない（四角の角で止まった？） (z=${p.z})`);
+    run(b, 1, -1, 0); assert.ok(p.x < -3.5, `太鼓の横から離れられない (x=${p.x})`);
+    b.hoist([-3.7, 0], [0, 0]); run(b, 8.5);
+    assert.ok(p.on === m.box && near(p.y, 2) && b.falls === 0, `回る太鼓の縁をつかんで、よじ登れない ${b.where()}`);
+  });
+
+  group('メリーゴーラウンド：縁での乗り降り（岸とのすき間 0.3。縁の速さ 毎秒 4.7m）。真上に跳ぶと、その場に下りる（床だけが回る）。広場の中の一段高い床にも、歩いて乗り降りできる', () => {
+    const isle = period => ({ name: '回る島', kill: -12, boxes: [B(0, 0, -5.3, 4, 4, 1), B(0, 0, 5.3, 4, 4, 1)], plates: [], movers: [turntable(0, 0, 0, 3, { period })], crates: [], cps: [CP(0, 0, -5.3)], goal: { x: 0, y: 0, z: 6 } });
+    const island = isle(8000); assert.deepEqual(lint(island), []);
+    let b = makeBot(isle(4000)), { p, w } = b, [m] = w.movers, rode = false;        // 速い床（縁は毎秒 4.7m）を、岸から岸へ、まっすぐ歩いて渡る
+    hold(b, '速いメリーゴーラウンドを渡る', 0, 1, () => { rode ||= p.on === m.box; return p.on === w.stage.boxes[1]; }, 8);
+    assert.ok(rode && b.falls === 0, `速い床を渡る間に落ちた ${b.where()}`);
+    b = makeBot(island); ({ p, w } = b); [m] = w.movers;
+    hold(b, 'メリーゴーラウンドに乗る', 0, 1, () => p.on === m.box);
+    hold(b, 'まん中の近くまで歩く', 0, 1, () => Math.hypot(p.x, p.z) < 2.2); run(b, 6);
+    assert.ok(p.on === m.box && b.falls === 0, `乗ったあと、落ちた ${b.where()}`);
+    b.go([0, 5.3]); assert.ok(p.on === island.boxes[1] && b.falls === 0, `向こう岸へ下りられない ${b.where()}`);
+    b.place(0, 0, -2.9); b.tick(); const [x, z] = [p.x, p.z]; p.jump(); b.tick();
+    b.wait('着地', () => p.grounded, 3);
+    assert.ok(p.on === m.box && Math.hypot(p.x - x, p.z - z) < 0.2, `真上に跳んだのに、回された (${p.x - x}, ${p.z - z})`);
+
+    const plaza = rotStage({ movers: [turntable(0, 0.2, 0, 3)], cps: [CP(-9, 0, -9)] });
+    b = bot(plaza); ({ p, w } = b); [m] = w.movers;
+    b.place(-5, 0, 0); hold(b, '広場から乗る', 1, 0, () => p.on === m.box && near(p.y, 0.2));
+    run(b, 1); const ry = p.ry; run(b, 1); assert.ok(Math.abs(p.ry - ry) > 0.5, '乗っても回らない');
+    b.go([0, -6]); assert.ok(p.on === floor && near(p.y, 0) && b.falls === 0, `広場へ下りられない ${b.where()}`);
+  });
+
+  group('メリーゴーラウンド：条件（on）があれば、合っている間だけ回る。2 台の端末と、あとから入った端末が、知らせ（w.spin）と、床から見た箱の場所（w.deck）で、同じ形にそろう。条件のない床も、あとから入った端末で箱がそろう', () => {
+    const st = rotStage({ plates: [P(-9, 0, 9)], movers: [turntable(0, 0.2, 0, 3, { on: [0] }), turntable(7, 0.2, -6, 2, { period: -5000 })], crates: [{ x: 1.5, y: 0.2, z: 0, s: 0.8 }, { x: 7, y: 0.2, z: -5, s: 0.8 }, { x: 7, y: 0.2, z: -7, s: 0.8 }], cps: [CP(-9, 0, -9)] });   // 箱 2 は、だれも動かさない（知らせがない）
+    assert.deepEqual(lint(st), []);
+    const r = rooms(st), a = r.add(0), [m, n] = a.movers, [c, k] = a.crates; r.add(150);
+    r.sim(1); assert.ok(near(c.x, 1.5, 1e-9) && near(c.z, 0, 1e-9) && !m.da, '押す前から回っている');
+    const t0 = r.now + 500; r.sim(4, t => t >= t0 && t < t0 + 2000); r.same('2 秒押して放したあと');
+    assert.ok(near(c.x, 0, 0.05) && near(c.z, -1.5, 0.05), `2 秒（1 周 8 秒の 1/4）で、箱が 1/4 周していない (${c.x}, ${c.z})`);
+    assert.deepEqual(r.flips, [2, 2]);
+    const rec = (w, i) => { const c = w.crates[i], k = c.on.m, [x, z] = w.deck(k, c.x, c.z, true); return { p: [x, c.y, z], m: w.movers.indexOf(k) }; };   // ページの箱の知らせ：回る床から見た場所
+    const put = (w, i, d) => { const c = w.crates[i], k = w.movers[d.m], [x, z] = w.deck(k, d.p[0], d.p[2]); move(c, x, d.p[1], z); c.on = k.box; w.fit(c); };
+    const recs = [rec(a, 0), rec(a, 1)];
+    assert.ok(near(recs[0].p[0], 1.5, 0.01) && near(recs[0].p[2], 0, 0.01), `床から見た箱の場所が、置いた場所でない (${recs[0].p})`);
+    const t1 = r.now + 500; r.sim(1.5, t => t >= t1);
+    const d = r.add(0, m.turn); recs.forEach((q, i) => put(d, i, q));             // 回っている最中に入った端末（まだ 1 コマも進めていない）。はじめから床にのっていて、だれも動かしていない箱 2 も、同じ所へ回る
+    r.sim(2, t => t >= t1 && t < t1 + 2500); r.sim(1); r.same('回っている最中に入った端末');
+    assert.ok(d.crates[0].on === d.movers[0].box && d.crates[1].on === d.movers[1].box, '箱が床から落ちた');
+    assert.deepEqual(r.flips, [4, 4, 2]);
+  });
+
+  group('メリーゴーラウンドで 4 人：軽い箱を持ったまま回れる。重い箱をつかんだまま（動かす人も、引かれる人も）回れる。仲間の頭の上の人は運ばれず、ずり落ちて床に下りる。投げられて着地しても回る', () => {
+    const st = rotStage({ movers: [turntable(0, 0.2, 0, 4, { period: 6000 })], crates: [{ x: 2, y: 0.2, z: 0, s: 0.8 }, { x: -2, y: 0.2, z: 0, s: 1.4, heavy: true }], cps: [CP(-9, 0, -9)] });
+    let b = bot(st), { p, w } = b, [m] = w.movers, [c, h] = w.crates;
+    b.place(c.x - 1, 0.2, c.z); b.tick(); b.face(c.x, c.z); assert.equal(p.grabStart(), c);
+    run(b, 12); assert.ok(p.carry === c && p.on === m.box && near(Math.hypot(c.x - p.x, c.z - p.z), 0.75, 0.01) && b.falls === 0, `軽い箱を持ったまま回れない ${b.where()}`);
+    p.grabEnd(); run(b, 1); assert.equal(c.on, m.box);
+    for (const drag of ['drive', 'follow']) {                                     // 重い箱をつかんだまま半周：手が離れず、箱との位置の差も一緒に回る
+      b.place(h.x + 1.2, 0.2, h.z); b.tick(); b.face(h.x, h.z); assert.equal(p.grabStart(), h);
+      const gap = Math.hypot(p.x - h.x, p.z - h.z);
+      for (let i = 0; i < 3 * FPS; i++) { w.step(1 / FPS, b.now + (i + 1) * 1000 / FPS, [[p.x, p.y, p.z]]); p.step(1 / FPS, 0, 0, drag); }
+      assert.ok(p.carry === h && p.on === m.box && near(Math.hypot(p.x - h.x, p.z - h.z), gap, 1e-6) && h.on === m.box, `重い箱をつかんだまま（${drag}）回れない ${b.where()}`);
+      p.grabEnd();
+    }
+    b = bot(st); ({ p, w } = b); [m] = w.movers;                                    // 仲間は縁の近く、自分はその頭の上
+    b.friend = [3, 0.2, 0, 1]; b.place(3, 1.5, 0); let slid = null;
+    for (let i = 0; i < 6 * FPS; i++) { w.extra = [head(b.friend)]; b.tick(); if (!p.on?.friend) slid ??= i / FPS; }
+    assert.ok(near(Math.hypot(b.friend[0], b.friend[2]), 3, 1e-6) && slid < 1 && p.on === m.box && b.falls === 0, `頭の上の人が、床に下りない（${slid} 秒でずり落ちた） ${b.where()}`);
+    Object.assign(p, { x: -8, y: 0.3, z: 0, kvx: 6, kvz: 0, vy: 5, grounded: false, flung: true, on: null });   // 投げられて、回る床に着地する
+    b.wait('着地', () => p.grounded, 4); assert.equal(p.on, m.box, `投げられた人が、床に着地しない ${b.where()}`);
+    const ry = p.ry; run(b, 1); assert.ok(Math.abs(p.ry - ry) > 0.5 && p.on === m.box, '着地した人が回らない');
+  });
+
+  group('回るものの点検：ゴンドラが箱の中を通る輪・先頭の欠けた輪・period 0・同じ高さの箱に重なったメリーゴーラウンドを見つける。つないだステージでも、輪と条件の番号が合う', () => {
+    const ok = rotStage({ plates: [P(-9, 0, 9)], movers: [...wheel(0, 1, 4, 4, 4, { on: [0] }), turntable(-7, 0.2, -4, 2)], cps: [CP(9, 0, -9)] });
+    assert.deepEqual(lint(ok), []);
+    const bad = (o, word) => { const out = lint({ ...ok, ...o }); assert.ok(out.some(t => t.includes(word)), `点検が「${word}」を見つけない：${out.join('／') || '（何も出ない）'}`); };
+    bad({ boxes: [floor, B(0, 3, 9.5, 3, 3, 1)] }, '箱 1 の中を通る');               // 輪の向き（北）の、3 時より下に置いた乗り場：下りてくるゴンドラが通る
+    bad({ movers: wheel(0, 0.3, 4, 4, 4) }, '箱 0 の中を通る');                     // low が低すぎて、ゴンドラの底（厚さ 0.5）が地面に入る
+    bad({ movers: wheel(0, 1, 4, 4, 4).slice(1) }, '輪の先頭から続けて');
+    bad({ movers: wheel(0, 1, 4, 4, 4, { period: 0 }) }, 'period が 0');
+    bad({ movers: [turntable(-7, 0, -4, 2)] }, '同じ高さの箱 0');
+    assert.deepEqual(lint({ ...ok, boxes: [floor, B(-3.2, 1, 4, 3, 3, 1), B(0, 5, 11.1, 3, 3, 1)] }), [], '輪の横の乗り場・3 時の高さの足場（ゴンドラの外の縁から 0.1m）まで、まちがいにした');
+    const half = () => ({ ...ok, sky: ['#000', '#000'] }), j = join(kit, { name: 'j', first: ['x', half], second: ['y', half], off: [100, 50], link: () => ({ boxes: [floor], cps: [CP(0, 0, 30, 'l')] }) });
+    assert.deepEqual(lint(j), []);
+    const w = makeWorld(j), g = w.movers[5], t = w.movers[9];                       // 後半の輪（動く床 5〜8）と、メリーゴーラウンド（9）
+    assert.ok(w.movers.slice(5, 9).every(m => m.lead === g) && t.lead === t && g.on[0] === 1 && near(mid(g.b)[0], 100) && near(mid(t.b)[1], 46) && t.b.round === 2, 'つないだステージで、輪の先頭・条件の番号・場所が合わない');
+    w.step(1 / FPS, 1000, [[91, 0, 59, 1]]); assert.ok(g.flip && !w.movers[0].flip, '後半のふみ板で、後半の輪だけが回りはじめない');
+  });
+}
+
+/* ── たいまつ・氷の壁・つらら（熱で、とける・落ちる）。どれも、毎秒 60・30・20 コマのそれぞれで動かす ── */
+{
+  const { makePlayer, HEAT_R, HEAT_T } = await import('../apps/gallery/adventure-world.js');
+  const { torch, frozen, icicle, crumble, water } = kit, FPSES = [60, 30, 20];
+  const stage = o => ({ name: '熱の検査', kill: -12, plates: [], movers: [], crates: [], cps: [CP(0, 0, 0)], goal: { x: 99, y: 0, z: 99 }, ...o });
+  // 1 台の端末。others は、いることにした仲間の足 [x, y, z, 重さ]。heads は、仲間の体の箱にもなる仲間（頭の上に乗れる。ページの w.extra と同じ）
+  const sim = (st, fps, x, y, z) => {
+    const w = makeWorld(st), p = makePlayer(w), s = { w, p, fps, t: 0, now: 0, others: [], heads: [], falls: 0 };
+    Object.assign(p, { x, y, z, vy: 0, grounded: true });
+    s.tick = (n = 1, mx = 0, mz = 0) => {
+      for (let i = 0; i < n; i++) {
+        s.now += 1000 / fps; s.t += 1 / fps;
+        w.extra = s.heads.map(q => ({ x0: q[0] - 0.25, x1: q[0] + 0.25, z0: q[2] - 0.25, z1: q[2] + 0.25, y0: q[1], y1: q[1] + 1.3, friend: true }));
+        w.step(1 / fps, s.now, [[p.x, p.y, p.z, p.carry && !p.carry.heavy ? 2 : 1], ...s.others, ...s.heads]); p.step(1 / fps, mx, mz);
+        if (p.carry) w.fit(p.carry);
+        if (p.events.includes('fell')) s.falls++;
+        p.events.length = 0;
+      }
+    };
+    s.sec = (t, mx, mz) => s.tick(Math.round(t * fps), mx, mz);
+    s.until = (what, pred, sec = 20) => { for (let i = 0; !pred(); i++) { assert.ok(i < sec * fps, `${fps} コマ：「${what}」にならない (${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)})`); s.tick(); } return s.t; };
+    s.take = c => { p.ry = Math.atan2(c.x - p.x, c.z - p.z); s.tick(); assert.equal(p.grabStart(), c, `${fps} コマ：箱をつかめない`); s.tick(); };   // 箱 c のほうを向いて、つかむ
+    return s;
+  };
+  const inside = (p, b) => p.x > b.x0 - 0.3 && p.x < b.x1 + 0.3 && p.z > b.z0 - 0.3 && p.z < b.z1 + 0.3 && b.y1 > p.y + 0.35 && b.y0 < p.y + 1.4;   // 体が箱に重なっている
+  /* 部屋のまねごと（ページと同じ決まり）：置いて止まった箱・着いたつらら・さがりなおしたつららは "c<番号>"、とけた氷の壁・割れた板は "b<番号>" を書く。
+     ほかの端末は、まだ読んでいない知らせだけを読む（つららは w.icicle、氷の壁は w.smash、軽い箱はその場所に置く）。仲間が持っている軽い箱は、仲間の手元に合わせる */
+  const room = () => {
+    const items = {}, seen = new Map(); let nonce = 0;
+    const of = s => seen.get(s) || seen.set(s, {}).get(s);
+    const read = s => {
+      for (const [key, d] of Object.entries(items)) {
+        if (of(s)[key] === d.n) continue;
+        of(s)[key] = d.n;
+        const c = key[0] === 'c' ? s.w.crates[+key.slice(1)] : null;
+        if (c?.icicle) s.w.icicle(c, d.p); else if (c && !c.held) { [c.x, c.y, c.z] = d.p; c.vy = 0; s.w.fit(c); }
+        if (key[0] === 'b' && !s.w.broken.has(+key.slice(1))) s.w.smash(+key.slice(1));
+      }
+    };
+    // 書いた知らせの数を返す
+    const write = s => {
+      let n = 0;
+      for (const c of s.w.crates) if (c.moved && !c.held && (c.on || c.icicle && !c.fell)) { c.moved = false; items['c' + c.id] = { p: [c.x, c.y, c.z], n: of(s)['c' + c.id] = ++nonce }; n++; }
+      for (const i of s.w.smashed) { items['b' + i] = { n: of(s)['b' + i] = ++nonce }; n++; }
+      s.w.smashed.length = 0; return n;
+    };
+    // a の持っている軽い箱を、b の端末に写す
+    const carry = (a, b) => { for (const c of b.w.crates) { const k = a.w.crates[c.id]; if (a.p.carry === k && !k.heavy) { c.held = 'a'; [c.x, c.y, c.z] = [k.x, k.y, k.z]; b.w.fit(c); } else if (c.held === 'a') c.held = null; } };
+    return { items, read, write, carry };
+  };
+
+  // 氷の壁（x 4.5〜5.5、高さ 3）と、その面から d m 西に置いたたいまつ
+  const wallStage = (d, more = {}) => stage({ boxes: [floor, frozen(B(5, 3, 0, 1, 4, 3))], crates: [torch(4.5 - d, 0, 0)], ...more });
+  group('氷の壁：たいまつのまん中から 2m 以内に 2 秒あると、とけてなくなる（2.1m では、とけない）。途中で離すと、同じ速さで凍りなおす。とけた所は通れる', () => {
+    assert.deepEqual([HEAT_R, HEAT_T], [2, 2]);
+    for (const fps of FPSES) {
+      for (const d of [0.4, 2]) {
+        const s = sim(wallStage(d), fps, -8, 0, -8), { w } = s, t = s.until('とける', () => w.broken.has(1), 4);
+        assert.ok(Math.abs(t - 2) < 0.06 && w.smashed.join() === '1' && !w.list.includes(w.stage.boxes[1]), `${fps} コマ：${d}m のたいまつで、とけるまで ${t.toFixed(2)} 秒`);
+        s.sec(1); assert.equal(w.smashed.join(), '1', 'とけた知らせが、2 回出た');
+      }
+      const far = sim(wallStage(2.1), fps, -8, 0, -8); far.sec(5);
+      assert.ok(!far.w.broken.has(1) && far.w.frost[0].t === 0, `${fps} コマ：2.1m のたいまつで、とけた`);
+      // 1.5 秒あたためて、1 秒離す：0.5 秒ぶん残る。もどすと、あと 1.5 秒ではなく、0 から 2 秒（凍りなおしたあと）
+      const s = sim(wallStage(1), fps, -8, 0, -8), { w } = s, [c] = w.crates, f = w.frost[0];
+      s.sec(1.5); assert.ok(near(f.t, 1.5, 0.06) && !w.broken.has(1));
+      move(c, -6, 0, 0); w.fit(c); s.sec(1); assert.ok(near(f.t, 0.5, 0.06), `${fps} コマ：離した氷の壁が、凍りなおさない (${f.t})`);
+      s.sec(2); assert.equal(f.t, 0);
+      move(c, 3.5, 0, 0); w.fit(c); s.sec(1.9); assert.ok(!w.broken.has(1)); s.sec(0.2); assert.ok(w.broken.has(1), `${fps} コマ：もどしたたいまつで、とけない`);
+      s.p.ry = Math.PI / 2; Object.assign(s.p, { x: 2, z: 1.2 }); s.sec(3, 1, 0);       // とけた所を、歩いて通る
+      assert.ok(s.p.x > 6 && s.falls === 0, `${fps} コマ：とけた氷の壁を通れない (x=${s.p.x})`);
+    }
+  });
+
+  group('たいまつ：持ったままでも、あたためる（壁の面から体のまん中まで 2.5〜2.75m で、とけはじめる）。うすい壁ごしにも、とどく。氷の壁の上に立つ人は、とけると床に下りるだけ', () => {
+    for (const fps of FPSES) {
+      const s = sim(wallStage(5.5), fps, -2.2, 0, 0), { w, p } = s, f = w.frost[0];
+      s.take(w.crates[0]); assert.ok(p.carry?.torch && f.t === 0);
+      for (let i = 0; f.t === 0; i++) { assert.ok(i < 6 * fps, 'とけはじめない'); s.tick(1, 1, 0); }
+      const d = 4.5 - p.x; assert.ok(d > 2.45 && d < 2.76, `${fps} コマ：持ったたいまつで、とけはじめる距離 ${d.toFixed(2)}`);
+      s.sec(2.1); assert.ok(w.broken.has(1) && p.carry, `${fps} コマ：持ったままでは、とけない`);
+      // 厚さ 1m の石の壁（x 2.5〜3.5）の向こうの氷の壁（面は x 4.5）：壁に体を押しつけて持つと、たいまつ（体の 0.75m 前）から 1.55m で、とどく
+      const k = sim(wallStage(5.5, { boxes: [floor, frozen(B(5, 3, 0, 1, 4, 3)), B(3, 3, 0, 1, 8, 3)] }), fps, -2.2, 0, 0);
+      k.take(k.w.crates[0]); k.sec(4, 1, 0);
+      assert.ok(k.p.x < 2.21 && k.w.broken.has(1), `${fps} コマ：1m の壁ごしに、熱がとどかない（とどくことを、作る人に知らせてある）`);
+      // 氷の壁（高さ 1）の上に立つ人：とけると、床に下りる（やり直しにならない）
+      const q = sim(stage({ boxes: [floor, frozen(B(5, 1, 0, 2, 2, 1))], crates: [torch(3.4, 0, 0)] }), fps, 5, 1, 0);
+      q.sec(2.5); assert.ok(q.w.broken.has(1) && q.p.grounded && near(q.p.y, 0) && q.falls === 0, `${fps} コマ：とけた氷の壁の上の人が、床に下りない`);
+    }
+  });
+
+  group('なくしたたいまつ：穴に落とす・ただの水に落とす・のこぎりの上に置くと、火のついたまま元の場所へ戻る。おもさ板では軽い箱と同じ（置いて 1、持った人が 2）', () => {
+    for (const fps of FPSES) {
+      const st = stage({ boxes: [floor, saw(8, 0, 8), frozen(B(-5, 3, 0, 1, 4, 3))], plates: [WP(0, 0, -6, 2)], movers: [water(0, 20, 8, 8, -0.2, -4)], crates: [torch(-3.4, 0, 6)] });
+      const s = sim(st, fps, 0, 0, 0), { w } = s, [c] = w.crates, home = () => near(c.x, -3.4) && near(c.y, 0) && near(c.z, 6) && !!c.on;
+      for (const [x, y, z] of [[20, 0, 0], [0, 0, 20], [8, 0.6, 8]]) { move(c, x, y, z); w.fit(c); s.sec(3); assert.ok(home() && c.moved, `${fps} コマ：(${x}, ${z}) でなくしたたいまつが、元の場所へ戻らない (${c.x}, ${c.y}, ${c.z})`); c.moved = false; }
+      move(c, -3.4, 0, 0); w.fit(c); s.sec(2.1); assert.ok(w.broken.has(2), `${fps} コマ：戻ったあとのたいまつで、とけない`);
+      move(c, 0, 0, -6); w.fit(c); s.sec(0.5); assert.ok(w.plates[0].load === 1 && !w.plates[0].down);
+      Object.assign(s.p, { x: 0, z: -7.3 }); s.take(c); s.sec(0.5); assert.ok(w.plates[0].load === 2 && w.plates[0].down, `${fps} コマ：たいまつを持った人が、おもさ板で 2 にならない`);
+    }
+  });
+
+  group('氷の壁の部屋の知らせ：とけた壁は、板張りと同じ "b<番号>" でそろう。あとから入った端末でも消えている。知らせでとけた壁は、もう一度とけたことにならない', () => {
+    for (const fps of FPSES) {
+      const st = wallStage(5.5), a = sim(st, fps, -2.2, 0, 0), b = sim(st, fps, -8, 0, 8), net = room(); let fired = 0;
+      a.take(a.w.crates[0]);
+      for (let i = 0; i < 7 * fps; i++) {
+        a.tick(1, a.p.x < 2.5 ? 1 : 0, 0); net.carry(a, b); b.others = [[a.p.x, a.p.y, a.p.z, 2]]; b.tick();
+        fired += net.write(a); if (i % 3 === 0) net.read(b);                           // b は、3 コマに 1 回だけ読む（遅れて届く）
+        fired += net.write(b); net.read(a);
+      }
+      assert.ok(a.w.broken.has(1) && b.w.broken.has(1) && fired >= 1 && fired <= 2, `${fps} コマ：2 台で、とけた知らせの数 ${fired}`);
+      const late = sim(st, fps, 0, 0, 0); net.read(late); late.sec(1);              // あとから入った端末（この端末のたいまつは、まだ元の場所）
+      assert.ok(late.w.broken.has(1) && late.w.smashed.length === 0 && !late.w.list.includes(late.w.stage.boxes[1]), `${fps} コマ：あとから入った端末で、氷の壁が残っている・とけたことになった`);
+      const c = sim(st, fps, 0, 0, 0); c.sec(1); assert.ok(!c.w.broken.has(1)); net.read(c); c.tick();   // たいまつが遠くに見えている端末でも、知らせだけでとける
+      assert.ok(c.w.broken.has(1) && c.w.smashed.length === 0);
+    }
+  });
+
+  // つらら：上面 6 の天井（下面 5。x -2〜2、z 3〜7）から、(0, 5) にさがる。長さ h（下面は 5 − h）。たいまつは (tx, 0, 5)
+  const dropStage = (h, tx = 1.2, more = {}) => stage({ boxes: [floor, B(0, 6, 5, 4, 4, 1)], crates: [torch(tx, 0, 5), icicle(0, 5, 5, h)], ...more });
+  group('つらら：あたためて 2 秒で、真下へ落ち、着いた所に柱として立つ（太さ 1・長さ h の箱）。つかめない・押せない。落ちる所は、どのコマ数でも同じ', () => {
+    for (const fps of FPSES) {
+      const cold = sim(dropStage(3, 6), fps, -8, 0, -8); cold.sec(4); assert.ok(!cold.w.crates[1].fell && cold.w.crates[1].t === 0 && near(cold.w.crates[1].y, 2));
+      const s = sim(dropStage(3), fps, -8, 0, -8), { w, p } = s, c = w.crates[1];         // 下面は床から 2m。置いたたいまつ（まん中の高さ 0.4）から、ななめに 1.75m
+      assert.ok(near(c.y, 2) && near(c.box.y1, 5) && near(c.box.x1 - c.box.x0, 1) && c.heavy, '検査の前提：さがっているつららの箱');
+      const t0 = s.until('落ちはじめる', () => c.fell, 3); assert.ok(Math.abs(t0 - 2) < 0.06, `${fps} コマ：落ちはじめるまで ${t0.toFixed(2)} 秒`);
+      const t1 = s.until('着く', () => c.on, 2) - t0; assert.ok(t1 > 0.55 && t1 < 0.8, `${fps} コマ：2m 落ちるのに ${t1.toFixed(2)} 秒`);
+      assert.ok(near(c.x, 0, 1e-9) && near(c.z, 5, 1e-9) && c.y === 0 && near(c.box.y1, 3) && c.on === floor && c.moved, `${fps} コマ：着いた場所 (${c.x}, ${c.y}, ${c.z})`);
+      s.sec(3); assert.ok(c.y === 0 && c.fell, '立ったつららが動いた');
+      Object.assign(p, { x: -1.2, y: 0, z: 5, ry: Math.PI / 2 }); s.tick();
+      assert.equal(p.grabStart(), null, 'つららをつかめた'); assert.ok(!p.carry); p.grabEnd(); s.sec(1, 1, 0);
+      assert.ok(near(c.x, 0, 1e-9) && p.x < -0.79 && p.x > -0.9, `${fps} コマ：つららを押せた・めり込んだ (${c.x}, ${p.x})`);
+    }
+  });
+
+  group('つららの段：長さ 1.1 は跳んで乗れる（たいまつを持っていても）。1.6 は立ったままつかんで登れる。2.4 は跳んでつかめば登れる。2.9 は 1 人では登れない', () => {
+    for (const fps of FPSES) for (const [h, how, ok] of [[1.1, 'jump', true], [1.1, 'torch', true], [1.6, 'grab', true], [2.4, 'hoist', true], [2.9, 'hoist', false]]) {
+      const s = sim(stage({ boxes: [floor, B(0, 10, 5, 4, 4, 1)], crates: [torch(0.4, 0, 8.4), icicle(0, 9, 5, h)] }), fps, 0.4, 0, 9.6), { w, p } = s, c = w.crates[1];
+      w.icicle(c, [0, 0, 5]); s.tick();                                              // もう落ちて、床に立っている
+      if (how === 'torch') s.take(w.crates[0]);
+      Object.assign(p, { x: how === 'grab' || how === 'hoist' ? -1 : -2.2, z: 5, ry: Math.PI / 2 }); s.tick();
+      if (how === 'grab') p.grabStart(); else if (how === 'hoist') { p.jump(); p.grabStart(); }
+      for (let i = 0, jumped = false; i < 5 * fps && !(p.grounded && p.y > h - 0.01); i++) { if (!jumped && p.x > -1.4 && how !== 'grab') { p.jump(); jumped = true; } s.tick(1, 1, 0); }
+      const up = p.grounded && near(p.y, h) && p.on === c.box;
+      assert.equal(up, ok, `${fps} コマ：長さ ${h} のつららに、${how} で${ok ? '登れない' : '登れた'} (y=${p.y.toFixed(2)})`);
+      if (how === 'torch') assert.ok(p.carry?.torch, 'たいまつを落とした');
+    }
+  });
+
+  group('つららの重さ：おもさ板（need 2）とふみ板を、1 本で押す（重い箱と同じ 2）。くずれる床に落ちると、床ごと落ちて、元の天井にさがりなおす。板張り（太さ 1m 以上）は割って、その下に立つ', () => {
+    for (const fps of FPSES) {
+      const s = sim(dropStage(3, 1.6, { plates: [WP(0, 0, 5, 2), P(0, 0, 5)] }), fps, -8, 0, -8), { w } = s, c = w.crates[1];   // たいまつは、おもさ板（x 1.35 まで）の外
+      s.sec(1.9); assert.ok(!w.plates[0].down && w.plates[0].load === 0 && !w.plates[1].down, 'さがっているつららが、板を押した');
+      s.until('着く', () => c.on, 3); s.sec(0.2);
+      assert.ok(w.plates[0].down && w.plates[0].load === 2 && w.plates[1].down, `${fps} コマ：着いたつららが、おもさ板を押さない（重さ ${w.plates[0].load}）`);
+      // くずれる床（上面 0。x -1.5〜1.5、z 4〜6）の上に落ちる：1 秒後に床が落ち、つららも kill より下へ → 元の場所にさがりなおす
+      const k = sim(stage({ boxes: [B(0, 0, 9, 6, 6, 1), B(0, 6, 5, 4, 4, 1)], movers: [crumble(0, 0, 5)], crates: [torch(0, 0, 6.5), icicle(0, 5, 5, 3)], cps: [CP(0, 0, 10)] }), fps, 0, 0, 10.5), i = k.w.crates[1];
+      k.until('くずれる床に着く', () => i.on?.m, 4); k.until('さがりなおす', () => !i.fell, 6);
+      assert.ok(near(i.y, 2) && i.t === 0 && i.moved && i.on == null, `${fps} コマ：落ちたつららが、元の場所にさがりなおさない (${i.y})`);
+      // 板張りの床（上面 2）の上に落ちる：割って、下の床に立つ
+      const b = sim(stage({ boxes: [floor, B(0, 6, 5, 4, 4, 1), planks(B(0, 2, 5, 3, 3, 0.3))], crates: [torch(1.2, 2, 5), icicle(0, 5, 5, 1.1)] }), fps, -8, 0, -8), j = b.w.crates[1];
+      b.until('床に着く', () => j.on === floor, 5); assert.ok(b.w.broken.has(2) && j.y === 0, `${fps} コマ：落ちたつららが、板張りを割らない`);
+    }
+  });
+
+  group('つららの下の人：落ちてきても、やり直しにならず、横へ押し出される（崖の外より、足場のあるがわへ）。仲間の体はすり抜けて床に立つ。せまい穴の底にいた人は、つららの上へ出る', () => {
+    for (const fps of FPSES) {
+      const s = sim(dropStage(3), fps, 0.1, 0, 5), { w, p } = s, c = w.crates[1];         // 真下（少し東）に立つ。仲間も 1 人、真下にいる
+      s.heads = [[-0.2, 0, 5.2, 1]]; s.until('着く', () => c.on, 4); s.sec(0.5);
+      assert.ok(c.on === floor && c.y === 0 && s.falls === 0 && !inside(p, c.box) && p.grounded && near(p.y, 0), `${fps} コマ：下にいた人 (${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)})・つらら y=${c.y}`);
+      // 崖のふち：つららは x 11〜12（広場は x 12 まで）。東へ出るのがいちばん近い所（x 11.8）に立っていても、崖の外へは出ない
+      const e = sim(stage({ boxes: [floor, B(11.5, 6, 5, 3, 4, 1)], crates: [torch(10.3, 0, 5), icicle(11.5, 5, 5, 3)] }), fps, 11.8, 0, 5), i = e.w.crates[1];
+      e.until('着く', () => i.on, 4); e.sec(1);
+      assert.ok(e.falls === 0 && e.p.grounded && near(e.p.y, 0) && !inside(e.p, i.box), `${fps} コマ：崖のふちで、外へ押し出された (${e.p.x.toFixed(2)}, ${e.p.y.toFixed(2)}, ${e.p.z.toFixed(2)})`);
+      // 1.2m 四方の穴（深さ 1.5）の底に立つ人：つらら（長さ 1.5）が、ふたになる。四方が壁なので、つららの上へ出る
+      const pit = [B(-6.6, 1.5, 0, 12, 24, 2.5), B(6.6, 1.5, 0, 12, 24, 2.5), B(0, 1.5, 6.3, 1.2, 11.4, 2.5), B(0, 1.5, -6.3, 1.2, 11.4, 2.5), B(0, 0, 0, 1.2, 1.2, 1)];
+      const q = sim(stage({ boxes: [...pit, B(0, 5.5, 0, 3, 3, 1)], crates: [torch(1.6, 1.5, 0), icicle(0, 4.5, 0, 1.5)], cps: [CP(-6, 1.5, 0)] }), fps, 0, 0, 0), k = q.w.crates[1];
+      q.until('穴に着く', () => k.on, 6); q.sec(0.5);
+      assert.ok(k.y === 0 && q.falls === 0 && near(q.p.y, 1.5) && q.p.on === k.box, `${fps} コマ：穴の底の人が、つららの上へ出ない (${q.p.x.toFixed(2)}, ${q.p.y.toFixed(2)}, ${q.p.z.toFixed(2)})`);
+    }
+  });
+
+  group('つららの足元：箱の上に落ちれば、その上に立つ（箱を持ち去れば、床まで落ちる）。動く床に落ちれば、運ばれる。足場がなければ、元の天井にさがりなおす（こわれない）', () => {
+    for (const fps of FPSES) {
+      const s = sim(dropStage(3, 0), fps, -1.25, 0, 5), { w } = s, [t, c] = w.crates;      // たいまつを、真下に置いてある
+      s.until('たいまつの上に着く', () => c.on === t.box, 4); assert.ok(near(c.y, 0.8) && c.moved);
+      c.moved = false; s.take(t); s.until('床に着く', () => c.on === floor, 2); assert.ok(c.y === 0 && c.moved, `${fps} コマ：足元の箱がなくなっても、落ちない`);
+      // 動く床（上面 0.5。ふみ板で東へ 6m）の上に落ちる：床と一緒に運ばれる
+      const lift = { b: B(0, 0.5, 5, 3, 3, 0.5, 3), to: [6, 0, 0], mode: 'hold', on: [0] };
+      const m = sim(stage({ boxes: [floor, B(0, 6, 5, 4, 4, 1)], plates: [P(-9, 0, -9)], movers: [lift], crates: [torch(-2, 0, 5), icicle(0, 5, 5, 3.5)] }), fps, -8, 0, 8), i = m.w.crates[1];
+      m.until('動く床に着く', () => i.on?.m, 5); assert.ok(near(i.y, 0.5) && near(i.x, 0));
+      m.others = [[-9, 0, -9, 1]]; m.sec(3); assert.ok(i.on?.m && near(i.x, 6, 1e-6) && near(i.y, 0.5), `${fps} コマ：動く床の上のつららが、運ばれない (${i.x})`);
+      // 下に何もない：kill より下で、さがりなおす。たいまつがそばにある間は、落ちる・さがるをくり返すだけ
+      const v = sim(stage({ boxes: [B(-4, 0, 0, 6, 6, 1), B(0, 6, 0, 2.5, 3, 1)], crates: [torch(-1.6, 0, 0), icicle(0.2, 5, 0, 3.5)], cps: [CP(-4, 0, 0)] }), fps, -5, 0, 0), u = v.w.crates[1]; let drops = 0, was = false;
+      for (let n = 0; n < 12 * fps; n++) { v.tick(); drops += u.fell && !was; was = u.fell; assert.ok(Number.isFinite(u.y) && u.y >= -12); }
+      assert.ok(drops >= 3 && drops <= 4, `${fps} コマ：足場のないつららが、12 秒に ${drops} 回落ちた`);
+    }
+  });
+
+  group('熱のとどく高さ：床に置いたたいまつは、つららの下面 2.4m まで。持てば 2.95m まで。仲間の頭の上（1.3m）で持てば 4.25m まで、3 人の肩車の上なら 6.85m まで（それより高いと、とどかない）', () => {
+    for (const fps of FPSES) for (const [bottom, how, ok] of [[2.4, 'put', true], [2.5, 'put', false], [2.9, 'hold', true], [3.05, 'hold', false], [4.2, 'head', true], [4.35, 'head', false], [6.8, 'tower', true], [6.95, 'tower', false]]) {
+      const s = sim(stage({ boxes: [floor, B(0, bottom + 2.1, 5, 4, 4, 1)], crates: [torch(0.3, 0, how === 'put' ? 5 : 3), icicle(0, bottom + 1.1, 5, 1.1)] }), fps, 0.3, 0, 1.8), { w, p } = s, c = w.crates[1];
+      if (how !== 'put') { s.take(w.crates[0]); Object.assign(p, { z: 4.2, ry: 0 }); }
+      if (how === 'head') { s.heads = [[0.3, 0, 4.2, 1]]; p.y = 1.3; }
+      if (how === 'tower') { s.heads = [[0.3, 0, 4.2, 1], [0.3, 1.3, 4.2, 1], [0.3, 2.6, 4.2, 1]]; p.y = 3.9; }   // 3 人の肩車の上（足の高さ 3.9）
+      s.sec(2.5);
+      assert.equal(c.fell, ok, `${fps} コマ：下面 ${bottom}m のつららが、${how} で${ok ? '落ちない' : '落ちた'}`);
+      assert.equal(s.falls, 0); if (s.heads.length && !ok) assert.ok(near(p.y, s.heads.length * 1.3), '仲間の頭の上に立っていられない');
+    }
+  });
+
+  group('つららの部屋の知らせ：着いた場所は "c<番号>" でそろう。あとから入った端末は、落ちるところをやり直さない。知らせで足元に立ったつららからも、押し出される。さがりなおしもそろう', () => {
+    for (const fps of FPSES) {
+      const st = stage({ boxes: [floor, B(0, 6, 5, 4, 4, 1), B(0, 6, -5, 4, 4, 1)], crates: [torch(8, 0, 5), icicle(0, 5, 5, 3), icicle(0, 5, -5, 3)] });
+      const a = sim(st, fps, 6.8, 0, 5), b = sim(st, fps, 0.1, 0, 5.1), net = room();   // b は、つららの真下に立っている。b の端末では、a の持つたいまつが遅れて見える（8 コマに 1 回）
+      a.take(a.w.crates[0]);
+      for (let i = 0; i < 8 * fps; i++) {
+        a.tick(1, a.p.x > 2.2 ? -1 : 0, 0); if (i % 8 === 0) net.carry(a, b); b.others = [[a.p.x, a.p.y, a.p.z, 2]]; b.tick();
+        net.write(a); net.write(b); net.read(a); if (i % 4 === 0) net.read(b);
+        assert.ok(!a.w.crates[2].fell && !b.w.crates[2].fell, '遠いつららが落ちた');
+      }
+      const [ca, cb] = [a.w.crates[1], b.w.crates[1]], sent = net.items.c1?.n;
+      assert.ok(ca.on === floor && cb.on === floor && ca.y === 0 && cb.y === 0 && cb.fell && near(cb.x, 0, 1e-9) && near(cb.z, 5, 1e-9), `${fps} コマ：2 台で、つららの場所がそろわない (${ca.y}, ${cb.y})`);
+      assert.ok(sent >= 1 && sent <= 2 && !net.items.c2 && Object.keys(net.items).length === 1, `${fps} コマ：つららの知らせの数 ${sent}`);
+      assert.ok(b.falls === 0 && !inside(b.p, cb.box) && b.p.grounded, `${fps} コマ：下にいた仲間が、押し出されない (${b.p.x.toFixed(2)}, ${b.p.z.toFixed(2)})`);
+      // あとから入った端末：真下に立っている。知らせを読むと、もう立っている（宙を落ちない＝ c.air にならない）。体は押し出される。知らせは書かない
+      const late = sim(st, fps, 0.1, 0, 4.9), cl = late.w.crates[1]; let again = false;
+      late.tick(); net.read(late); assert.ok(cl.fell && cl.y === 0 && cl.t === HEAT_T);
+      for (let i = 0; i < fps; i++) { late.tick(); again ||= !!cl.air; net.write(late); }
+      assert.ok(!again && !cl.moved && cl.on === floor && !inside(late.p, cl.box) && late.falls === 0 && net.items.c1.n === sent, `${fps} コマ：あとから入った端末で、つららが落ちなおした・知らせを書いた`);
+      // さがりなおし（a の端末で、kill より下へ落ちた）：元の場所の知らせで、ほかの端末でも天井にもどる
+      move(ca, 0, -11.9, 5); ca.on = null; a.w.fit(ca); a.sec(0.3); assert.equal(net.write(a), 1); net.read(b); net.read(late);
+      for (const k of [ca, cb, cl]) assert.ok(!k.fell && near(k.y, 2) && k.t < 0.5, `${fps} コマ：さがりなおしが、そろわない (${k.y})`);
+    }
+  });
+
+  group('2〜4 人のいたずら：さがっているつららへ投げこまれた人・真下で跳ぶ人は、はまらない。4 人が真下に集まっていても（1 人は仲間の頭の上）、つららは床に立ち、だれもやり直しにならない', () => {
+    for (const fps of FPSES) {
+      const s = sim(dropStage(3.2, 9), fps, -3, 0, 5), { w, p } = s, c = w.crates[1];    // 下面は床から 1.8m（跳ぶと、頭が当たる高さ）
+      Object.assign(p, { vy: 6.5, kvx: 4, grounded: false, flung: true }); s.sec(2);  // 仲間に投げられて、つららへ飛びこむ
+      assert.ok(!inside(p, c.box) && s.falls === 0 && [p.x, p.y, p.z].every(Number.isFinite), `${fps} コマ：投げこまれた人が、つららにはまった (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`);
+      Object.assign(p, { x: 0, y: 0, z: 5, vy: 0, kvx: 0, hvx: 0, grounded: true }); p.jump(); s.sec(1.5);   // 真下で跳ぶ：頭が当たると、横へ出される
+      assert.ok(!inside(p, c.box) && p.grounded && s.falls === 0 && !c.fell);
+      // 4 人：3 人の仲間（体の箱）と自分が、つららの真下に集まっている。自分は仲間の頭の上。たいまつは、台（上面 1）の上
+      const q = sim(stage({ boxes: [floor, B(0, 6, 5, 4, 4, 1), B(1.6, 1, 5, 1, 1, 1)], crates: [torch(1.6, 1, 5), icicle(0, 5, 5, 2.2)] }), fps, 0.2, 1.3, 5), k = q.w.crates[1];
+      q.heads = [[0.2, 0, 5, 1], [-0.3, 0, 5.3, 1], [-0.1, 0, 4.6, 1]];
+      q.until('着く', () => k.on, 4); q.sec(1.5, 0.3, 0.2);
+      assert.ok(k.on === floor && k.y === 0 && q.falls === 0 && !inside(q.p, k.box) && [q.p.x, q.p.y, q.p.z].every(Number.isFinite), `${fps} コマ：4 人の下に落ちたつらら (${k.y})・自分 (${q.p.x.toFixed(2)}, ${q.p.y.toFixed(2)}, ${q.p.z.toFixed(2)})`);
+    }
+  });
+
+  group('たいまつ・氷の壁・つらら：でたらめに歩く・跳ぶ・つかむ・放す（仲間の体も、でたらめに立つ）を毎秒 20 コマで 90 秒。数がこわれない・はまらない・つららは真下にしか動かない', () => {
+    const st = stage({ boxes: [floor, B(0, 6, 5, 6, 4, 1), frozen(B(-4, 2, -3, 1, 4, 2)), frozen(B(4, 1, -3, 2, 2, 1)), B(8, 1, 5, 2, 2, 1)], plates: [WP(1.5, 0, 5, 2)],
+      crates: [torch(-1, 0, 2), torch(2, 0, -6), icicle(-1.5, 5, 5, 2.8), icicle(1.5, 5, 5, 3.4), icicle(0, 5, 6.2, 3, 0.8), { x: 3, y: 0, z: 2, s: 0.8 }] });
+    assert.deepEqual(lint(st), []);
+    let seed2 = 4242; const rnd = () => (seed2 = (seed2 * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    const s = sim(st, 20, 0, 0, 0), { w, p } = s; let mx = 0, mz = 0, stuck = 0;
+    for (let i = 0; i < 20 * 90; i++) {
+      if (i % 10 === 0) { const g = w.crates[Math.floor(rnd() * 6)], a = rnd() < 0.6 ? Math.atan2(g.x - p.x, g.z - p.z) : rnd() * 7; mx = Math.sin(a); mz = Math.cos(a);
+        s.heads = rnd() < 0.5 ? [[-1.5 + rnd() * 3, 0, 4.5 + rnd() * 2, 1]] : []; }
+      if (i % 200 === 0) { const t = w.crates[i / 200 % 2]; if (!t.held) { move(t, -2 + rnd() * 4, 0, 3.5 + rnd() * 3); w.fit(t); } }   // いることにした仲間が、たいまつをつららの下あたりへ置きなおす
+      if (rnd() < 0.04) p.jump();
+      if (rnd() < 0.06) p.grabStart(); else if (rnd() < 0.03) p.grabEnd();
+      const x0 = p.x, z0 = p.z; s.tick(1, mx, mz);
+      assert.ok([p.x, p.y, p.z, p.vy].every(Number.isFinite) && w.crates.every(c => [c.x, c.y, c.z].every(Number.isFinite)) && w.frost.every(f => f.t >= 0 && f.t <= HEAT_T + 0.06), `数がこわれた (${i})`);
+      for (const c of w.icicles) assert.ok(c.x === c.home.x && c.z === c.home.z && c.y <= c.home.y + 1e-9 && c.y >= 0 && (c.fell || c.y === c.home.y), `つららが、真下でない所へ動いた (${c.x}, ${c.y}, ${c.z})`);
+      stuck = (mx || mz) && p.grounded && !p.hang && Math.hypot(p.x - x0, p.z - z0) < 1e-5 ? stuck + 1 : 0;
+      if (stuck > 30) { assert.ok([0, 1, 2, 3, 4, 5, 6, 7].some(k => !w.blocked(p.x + Math.sin(k * Math.PI / 4) * 0.1, p.z + Math.cos(k * Math.PI / 4) * 0.1, p.y)), `はまって動けない (${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)})`); stuck = 0; }
+    }
+    const fell = w.icicles.filter(c => c.fell).length;
+    assert.ok(fell >= 2, `検査の前提：でたらめに動かして、つららが ${fell} 本しか落ちない`);
+  });
+
+  group('たいまつ・氷の壁・つらら：点検（たいまつがない・はじめから熱がとどく・天井がない・真下に足場がない・箱のはしにかかる）と、つなぐときにずらすこと', () => {
+    const ok = stage({ boxes: [floor, B(0, 6, 5, 4, 4, 1), frozen(B(-6, 3, 0, 1, 4, 3))], crates: [torch(6, 0, 0), icicle(0, 5, 5, 2)] });
+    assert.deepEqual(lint(ok), [], '正しい置き方で、まちがいが見つかった');
+    const bad = (o, word, what) => assert.ok(lint({ ...ok, ...o }).some(t => t.includes(word)), `${what}を、見のがした`);
+    bad({ crates: [ok.crates[1]] }, 'たいまつ（torch）が、ステージにない', 'たいまつのないステージ');
+    bad({ crates: [torch(-4, 0, 0), ok.crates[1]] }, 'だれもさわらないのに、とける', '氷の壁のそばのたいまつ');
+    bad({ crates: [torch(1.2, 0, 5), icicle(0, 5, 5, 3)] }, 'だれもさわらないのに、落ちる', 'つららのそばのたいまつ');
+    bad({ crates: [ok.crates[0], icicle(0, 4, 5, 2)] }, 'さがる天井', '天井にとどかないつらら');
+    bad({ crates: [ok.crates[0], icicle(0, 5.5, 5, 2)] }, 'めり込んでいる', '天井にめり込んだつらら');
+    bad({ boxes: [B(-6, 0, 0, 8, 8, 1), B(4, 6, 0, 4, 4, 1)], crates: [torch(-8, 0, 0), icicle(4, 5, 0, 2)], cps: [CP(-6, 0, 2)] }, '着く足場がない', '下に何もないつらら');
+    bad({ boxes: [...ok.boxes, B(0.9, 1, 5, 1, 1, 1)] }, 'はしにかかる', '落ちる途中の段');
+    assert.deepEqual(lint({ ...ok, boxes: [...ok.boxes, B(0, 1, 5, 3, 3, 1)] }), [], '段の上に落ちるつららを、まちがいにした');
+    const half = () => ok, st = join(kit, { name: 'つないだ', first: ['x', half], second: ['y', half], off: [100, 50], link: () => ({ boxes: [floor], cps: [CP(0, 0, 30, 'つなぎ')] }) });
+    const w = makeWorld(st), c = w.crates[3];
+    assert.deepEqual([st.crates.length, c.x, c.z, c.y, c.h, w.frost.length, w.frost[1].b.x0, w.icicles.length], [4, 100, 55, 3, 2, 2, 93.5, 2]);
+    assert.deepEqual(lint(st), [], 'つないだステージで、まちがいが見つかった');
+  });
+}
+
+/* ── つららと、ほかの仕掛け：クレーンは吊らない・水には浮かばず底に立つ・うすい氷は重さ 2 で割って下へ抜ける。世界の説明に書いた例が、点検を通ること ── */
+{
+  const { torch, frozen, icicle, water, thinIce } = kit;
+  const heat = o => ({ name: '熱の検査', kill: -12, plates: [], movers: [], crates: [], cps: [CP(0, 0, 0)], goal: { x: 99, y: 0, z: 99 }, ...o });
+  group('つららと、ほかの仕掛け：クレーンは、立ったつららを吊らない。ただの水には浮かばず、底に立つ。うすい氷に落ちると、重さ 2 で割って、その下に立つ。説明の例は、点検を通る', () => {
+    // クレーン：1.4m の重い箱なら吊れる置き方（底を床から 1.4m）で、同じ場所の高さ 1.4 のつららは吊らない
+    const w = makeWorld({ ...craneStage({ cranes: [crane([0, -4, 8], [1, 2, 9.5], [2, 4, 1.4])], crates: [...craneStage().crates.slice(0, 3), icicle(-4, 1.4, 2, 1.4)] }), kill: -12, plates: [], movers: [], goal: { x: 99, y: 0, z: 99 } });
+    w.icicle(w.crates[3], [-4, 0, 2]);
+    leverTo(w, 2, 1, true); for (let i = 0; i < 2 * FPS; i++) w.step(1 / FPS, 0, []); leverTo(w, 2, 0); for (let i = 0; i < 2 * FPS; i++) w.step(1 / FPS, 0, []);
+    assert.ok(w.crates[3].hook == null && w.crates[3].y === 0, 'クレーンが、つららを吊った');
+    for (const fps of [60, 30, 20]) {
+      const run = (st, sec) => { const k = makeWorld(st); k.crates[1].fell = true; for (let i = 0; i < sec * fps; i++) k.step(1 / fps, i * 1000 / fps, []); return k; };
+      // ただの水（水面 0、底 -2）の上のつらら：底に立つ（長さ 3 なら、水面から 1m 出て、飛び石になる）
+      const pool = run(heat({ boxes: [floor, B(20, -2, 0, 8, 8, 1), B(20, 6, 0, 4, 4, 1)], movers: [water(20, 0, 8, 8, 0, -2)], crates: [torch(0, 0, 5), icicle(20, 5, 0, 3)] }), 3), c = pool.crates[1];
+      assert.ok(near(c.y, -2) && c.on === pool.stage.boxes[1] && near(c.box.y1, 1), `${fps} コマ：水の上のつららが、底に立たない (${c.y})`);
+      if (!thinIce) continue;
+      // うすい氷（上面 0）の上のつらら：重さ 2 で、ひびが入って割れ、3m 下の床に立つ
+      const st = heat({ boxes: [B(0, -3, 0, 24, 24, 1), B(-8, 0, 5, 8, 6, 1), B(0, 6, 5, 4, 4, 1)], movers: [thinIce(0, 0, 5, 4, 4)], crates: [torch(-9, 0, 5), icicle(0, 5, 5, 3)], cps: [CP(-8, 0, 5)] });
+      const k = makeWorld(st), i = k.crates[1], m = k.movers[0]; let on = false, wt = 0;
+      i.fell = true;
+      for (let n = 0; n < 4 * fps; n++) { k.step(1 / fps, n * 1000 / fps, []); if (i.on?.m === m) { on = true; wt = Math.max(wt, m.wt); } }
+      assert.ok(on && wt === 2 && near(i.y, -3) && i.on === st.boxes[0], `${fps} コマ：うすい氷の上のつらら（のった ${on}・重さ ${wt}・いまの高さ ${i.y}）`);
+    }
+    // 細いつらら（太さ 0.9）は、板張りを割らずに、その上に立つ（太さ 1 は割る：上の「つららの重さ」）
+    const thin = makeWorld(heat({ boxes: [floor, B(0, 6, 5, 4, 4, 1), planks(B(0, 2, 5, 3, 3, 0.3))], crates: [torch(9, 0, 0), icicle(0, 5, 5, 1.1, 0.9), { x: 8, y: 0, z: 8, s: 1, heavy: true }] }));
+    thin.crates[1].fell = true; for (let n = 0; n < 90; n++) thin.step(1 / 30, n * 33, []);
+    assert.ok(!thin.broken.has(2) && near(thin.crates[1].y, 2) && thin.crates[1].on === thin.stage.boxes[2], '細いつららが、板張りを割った');
+    // 世界の説明（adventure-world.js の「たいまつ・氷の壁・つらら」）の例
+    const doc = heat({ boxes: [B(8, 0, 0, 28, 12, 1), frozen(B(8, 3, 0, 1, 4, 3)), B(14, 6, 0, 4, 4, 1)], plates: [WP(14, 0, 0, 2)], crates: [torch(2, 0, 0), icicle(14, 5, 0, 3)] });
+    assert.deepEqual(lint(doc), [], '説明の例で、まちがいが見つかった');
+    const d = makeWorld(doc), [t, c] = d.crates, steps = sec => { for (let n = 0; n < sec * 30; n++) d.step(1 / 30, 0, []); };
+    steps(3); assert.ok(!d.broken.has(1) && !c.fell);
+    move(t, 5.5, 0, 0); d.fit(t); steps(2.1); assert.ok(d.broken.has(1), '説明の例：x 5.5 に置いたたいまつで、氷の壁がとけない');
+    move(t, 13.2, 0.55, 0); t.held = 'me'; d.fit(t); steps(3); assert.ok(c.fell && c.y === 0 && d.plates[0].down && near(c.box.y1, 3), '説明の例：つららの下で持ったたいまつで、つららが落ちて、おもさ板を押さない');
+  });
+}
+
+/* ── まとあて（球・的）・バンパー。どれも、毎秒 60・30・20 コマのそれぞれで動かす（FPS の指定によらない） ── */
+{
+  const { makePlayer, THROW, BALL_BACK, BUMP } = await import('../apps/gallery/adventure-world.js');
+  const { ball, target, bumper } = kit, FPSES = [60, 30, 20];
+  const stage = o => ({ name: 'あそびの検査', kill: -12, boxes: [floor], plates: [], movers: [], crates: [], cps: [CP(9, 0, 9)], goal: { x: 99, y: 0, z: 99 }, ...o });
+  // 1 台の端末。friends は、いることにした仲間の体 [x, y, z, 重さ]（体の箱も、ページと同じに w.extra へ入れる）。はじめは北（+z）を向いて、(x, y, z) に立つ
+  const sim = (st, fps, x = 0, y = 0, z = 0) => {
+    const w = makeWorld(st), p = makePlayer(w), s = { w, p, fps, now: 0, friends: [], falls: 0, struck: [] };
+    Object.assign(p, { x, y, z, vy: 0, grounded: true, ry: 0 });
+    s.tick = (n = 1, mx = 0, mz = 0) => {
+      for (let i = 0; i < n; i++) {
+        s.now += 1000 / fps;
+        w.extra = s.friends.map(q => ({ x0: q[0] - 0.25, x1: q[0] + 0.25, z0: q[2] - 0.25, z1: q[2] + 0.25, y0: q[1], y1: q[1] + 1.3, friend: true }));
+        w.step(1 / fps, s.now, [[p.x, p.y, p.z, 1], ...s.friends]); p.step(1 / fps, mx, mz);
+        s.struck.push(...w.struck); w.struck.length = 0;
+        if (p.events.includes('fell')) s.falls++;
+        p.events.length = 0;
+      }
+    };
+    s.sec = (t, mx, mz) => s.tick(Math.round(t * fps), mx, mz);
+    s.until = (what, pred, sec = 10, mx = 0, mz = 0) => { for (let i = 0; !pred(); i++) { assert.ok(i < sec * fps, `${fps} コマ：「${what}」にならない (${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)})`); s.tick(1, mx, mz); } };
+    // 球（軽い箱）i を、その南 1m に立って手に取る。at があれば、持ったままそこへ移り、ry の向きを向く
+    s.take = (i, at, ry = 0) => {
+      const c = w.crates[i]; Object.assign(p, { x: c.x, y: c.y, z: c.z - 1, ry: 0, grounded: true, vy: 0 }); s.tick();
+      assert.equal(p.grabStart(), c, `${fps} コマ：箱 ${i} を手に取れない`);
+      if (at) Object.assign(p, { x: at[0], y: at[1], z: at[2], ry });
+      s.tick(); return c;
+    };
+    s.rest = c => s.until('球が止まる', () => c.on && !c.kv, 6);
+    return s;
+  };
+  const home = c => Math.hypot(c.x - c.home.x, c.y - c.home.y, c.z - c.home.z) < 0.01;
+  const each = check => FPSES.forEach(check);
+
+  group('まとあての球：持って「ジャンプ」で投げる（跳ばない）。水平 6・上 6 で飛び、同じ高さの床では 8.3〜8.7m 先に落ちる（てっぺんは足元から 2.4〜2.6m）。重さは 0', () => each(fps => {
+    const s = sim(stage({ plates: [P(0, 0, 3), WP(-6, 0, 0, 2)], crates: [ball(0, 0, 0.9), cell(-6, 0, 3)] }), fps), { w, p } = s, c = s.take(0, [0, 0, 0]);
+    assert.ok(c.s === 0.5 && c.held === 'me' && p.carry === c, '球を持てていない');
+    p.jump();
+    assert.ok(p.grounded && !p.carry && !c.held && c.live && near(c.kv[1], THROW[0]) && near(c.kv[0], 0) && c.vy === THROW[1], `${fps} コマ：「ジャンプ」で投げていない`);
+    let top = 0; s.until('球が止まる', () => { top = Math.max(top, c.y + 0.25); return c.on; }, 4);
+    assert.ok(c.z > 8.3 && c.z < 8.7 && near(c.x, 0) && top > 2.4 && top < 2.6 && c.moved, `${fps} コマ：球の飛び方がちがう (z=${c.z}, てっぺん ${top})`);
+    assert.equal(p.throw(), null, '球を持っていないのに、投げられた');
+    p.jump(); assert.ok(!p.grounded, '球を持っていないのに、跳べない'); s.until('着地', () => p.grounded, 3);
+    // 重さ 0：ふみ板にのせても押されない。球を持った人は 1 人ぶん（軽い箱を持った人は 2 人ぶん：これは bot・ページ・fuzz が数える）
+    move(c, 0, 0, 3); w.fit(c); s.sec(0.3); assert.ok(!w.plates[0].down && w.plates[0].load === 0, `${fps} コマ：球が、ふみ板を押した`);
+  }));
+
+  group('まとあての球：手を離れて止まってから 5 秒で、元の場所へ戻る（置いても、投げても）。持っている間・元の場所にある間は数えない。落とした球も戻る', () => each(fps => {
+    const s = sim(stage({ crates: [ball(0, 0, 0.9)] }), fps), { w, p } = s; let c = s.take(0, [0, 0, 0]);
+    p.throw(); s.rest(c); c.moved = false;
+    s.sec(BALL_BACK - 0.3); assert.ok(!home(c), `${fps} コマ：投げた球が、${BALL_BACK} 秒たつ前に戻った`);
+    s.sec(0.5); s.sec(0.3); assert.ok(home(c) && c.moved && !c.live && c.on, `${fps} コマ：投げた球が、${BALL_BACK} 秒で戻らない (${c.x}, ${c.y}, ${c.z})`);
+    c.moved = false; s.sec(BALL_BACK * 2); assert.ok(home(c) && !c.moved && !c.rest, `${fps} コマ：元の場所にある球が、動いた`);
+    c = s.take(0, [3, 0, 3]); s.sec(BALL_BACK + 2); assert.ok(c.held && !c.rest, `${fps} コマ：持っている球が、戻った`);
+    p.grabEnd(); s.rest(c); assert.ok(near(c.x, 3) && near(c.z, 3.95) && !c.live, `${fps} コマ：置いた球の場所がちがう (${c.x}, ${c.z})`);
+    s.sec(BALL_BACK - 0.3); assert.ok(!home(c)); s.sec(0.8); assert.ok(home(c), `${fps} コマ：置いた球が、${BALL_BACK} 秒で戻らない`);
+    // 置いてすぐ持ちなおせば、数えなおす（5 秒たっても、手の中）
+    c = s.take(0, [3, 0, 3]); p.grabEnd(); s.rest(c); s.sec(BALL_BACK - 1); Object.assign(p, { x: c.x, z: c.z - 1, ry: 0 }); s.tick(); assert.equal(p.grabStart(), c); s.sec(2); p.grabEnd(); s.rest(c); s.sec(BALL_BACK - 1);
+    assert.ok(!home(c), `${fps} コマ：持ちなおした球が、前に置いたときからの秒数で戻った`);
+    // 広場の外へ投げた球は、落ちて、元の場所へ戻る
+    c = s.take(0, [0, 0, -9], Math.PI); p.throw(); s.until('落ちた球が戻る', () => home(c) && c.on, 6);
+  }));
+
+  group('まとあての球：壁に当たると、その手前に落ちる。天井・ひさしをすり抜けて上に乗らない。壁にくっついて投げても、壁の向こうへは行かない', () => each(fps => {
+    const wall = B(0, 3, 5, 6, 1, 3), roof = B(6, 2.2, 2.5, 4, 3, 0.3);                // 壁：z 4.5〜5.5。ひさし：x 4〜8・z 1〜4、下面 1.9
+    const s = sim(stage({ boxes: [floor, wall, roof], crates: [ball(0, 0, -3), ball(6, 0, -3)] }), fps), { w, p } = s;
+    let c = s.take(0, [0, 0, 0]); p.throw();
+    s.until('球が止まる', () => { assert.ok(c.z < 4.26, `${fps} コマ：球が、壁の中へ入った (z=${c.z})`); return c.on; }, 4);
+    assert.ok(c.z > 3.8 && c.y === 0, `${fps} コマ：壁に当たった球が、壁の手前に落ちていない (z=${c.z})`);
+    c = s.take(1, [6, 0, 0]); p.throw();
+    s.until('球が止まる', () => { assert.ok(c.y + c.s < 1.9 + 0.01 || c.z > 4.25, `${fps} コマ：球が、ひさしをすり抜けた (y=${c.y}, z=${c.z})`); return c.on; }, 4);
+    assert.ok(c.y === 0 && c.z > 3, `${fps} コマ：ひさしの下を通った球が、床に落ちていない (y=${c.y}, z=${c.z})`);
+    s.sec(BALL_BACK + 1);
+    c = s.take(0, [0, 0, 3.95]); p.throw();                                           // 壁の 0.25m 手前：手元（0.75m 前）は壁の中
+    s.until('球が止まる', () => { assert.ok(c.z < 4.26, `${fps} コマ：壁にくっついて投げた球が、壁の中・向こうへ出た (z=${c.z})`); return c.on; }, 4);
+  }));
+
+  group('的：投げた球が当たると「押された」になる（省くと当たったまま。hold 秒を書くと、その秒数で戻る）。置いた球・持っている球・体では当たらない。1 回投げて当たるのは 1 つ', () => each(fps => {
+    const lift = { b: B(8, 0, -8, 2, 2, 0.4, 3), to: [0, 2, 0], mode: 'hold', on: [0] };
+    const s = sim(stage({ plates: [target(0, 2, 5), target(6, 2, 5, 3), target(-6, 2, 4), target(-6, 2, 5.3), target(3, 0.6, -4)], movers: [lift], crates: [ball(0, 0, -3), ball(3, 0, -8)] }), fps), { w, p } = s, [t0, t1, t2, t3, t4] = w.plates;
+    let c = s.take(0, [0, 0, 0]);
+    s.sec(0.5); assert.ok(!t0.down && !s.struck.length, '的が、はじめから押されている');
+    p.throw(); s.rest(c);
+    assert.deepEqual(s.struck, [0], `${fps} コマ：当たった的の知らせ（w.struck）が、1 回でない`);
+    assert.ok(t0.down && t0.load === 1 && !c.live && c.z > 4 && c.z < 6 && c.y === 0, `${fps} コマ：当たった球が、的の下に落ちていない (z=${c.z})`);
+    s.sec(20); assert.ok(t0.down && w.movers[0].f === 1, `${fps} コマ：当たったままの的が戻った／的で動く床が上がらない`);
+    // 時間で戻る的（3 秒）
+    s.struck.length = 0; c = s.take(0, [6, 0, 0]); p.throw(); s.until('的 1 に当たる', () => s.struck.length, 3); const at = s.now;
+    s.until('2.7 秒たつ', () => s.now >= at + 2700, 4); assert.ok(t1.down, `${fps} コマ：3 秒で戻る的が、早く戻った`);
+    s.until('3.2 秒たつ', () => s.now >= at + 3200, 4); assert.ok(!t1.down, `${fps} コマ：3 秒で戻る的が、戻らない`);
+    c = s.take(0, [6, 0, 0]); p.throw(); s.rest(c); assert.ok(t1.down, `${fps} コマ：戻った的に、もう一度当てられない`);
+    // 2 つならんだ的：手前の 1 つだけ
+    s.struck.length = 0; c = s.take(0, [-6, 0, 0]); p.throw(); s.rest(c);
+    assert.deepEqual(s.struck, [2], `${fps} コマ：1 回投げて、2 つの的に当たった`); assert.ok(t2.down && !t3.down);
+    // 低い的（まん中が床から 0.6m）：体が通っても、球を持って通っても、球を置いても、投げたあとで拾った球を置いても、当たらない
+    s.struck.length = 0; Object.assign(p, { x: 3, y: 0, z: -5.5 }); s.sec(1.5, 0, 1);
+    c = s.take(1, [3, 0, -5.5]); s.sec(1.5, 0, 1); Object.assign(p, { x: 3, z: -5.2, ry: 0 }); s.tick(); p.grabEnd(); s.rest(c);
+    assert.ok(Math.abs(c.z + 4) < 0.6 && !t4.down && !s.struck.length, `${fps} コマ：体・持っている球・置いた球で、的が押された`);
+    c = s.take(1, [3, 0, 2]); p.throw(); s.rest(c); assert.ok(c.live); s.take(1, [3, 0, -5.2]); assert.ok(!c.live, '手に取った球が、投げた球のまま'); p.grabEnd(); s.rest(c);
+    assert.ok(!t4.down && !s.struck.length, `${fps} コマ：投げたあとで拾って置いた球で、的が押された`);
+  }));
+
+  group('的：当たる距離（足元から的のまん中まで）。高さ 2m なら 0.6〜7.8m、3m なら 2〜6.3m、1m なら 0.6〜2.7m と 5.8〜9m。3.4m より高い的・遠すぎる的には当たらない', () => each(fps => {
+    const shot = (H, D) => { const s = sim(stage({ plates: [target(0, H, D)], crates: [ball(4, 0, -3)] }), fps), c = s.take(0, [0, 0, 0]); s.p.throw(); s.until('球が止まるか、落ちる', () => c.on || home(c), 6); return s.w.plates[0].hitT != null; };
+    for (const [H, D] of [[2, 0.6], [2, 4], [2, 7.8], [3, 2], [3, 6.3], [3.2, 4], [1, 2.7], [1, 5.8], [1, 9], [1.5, 3.9], [1.5, 4.7], [0, 7], [0, 9], [0.6, 2.1], [0.6, 6.4], [2.5, 1.2], [2.5, 7.2]]) assert.ok(shot(H, D), `${fps} コマ：高さ ${H}・距離 ${D} の的に当たらない`);
+    for (const [H, D] of [[3.6, 4], [2, 8.6], [1, 4.2], [3, 7.2], [0, 5.6], [2, 12]]) assert.ok(!shot(H, D), `${fps} コマ：高さ ${H}・距離 ${D} の的に当たった`);
+  }));
+
+  group('まとあての部屋の知らせ：投げた人の端末だけが「当たった」を決める。仲間の端末は、同じ所から同じ速さで飛ばし（当たりは数えない）、w.hit の知らせで的がそろう。あとから入った端末も同じ', () => {
+    const st = stage({ plates: [target(0, 2, 5), target(6, 2, 5, 4)], crates: [ball(0, 0, -3)] });
+    // ページと同じ合わせ方：投げた球の知らせ { p, v } を受けた端末は、その場所から、その速さで飛ばす（live でない）。止まった場所の知らせは、そこへ置く
+    const fly = (s, d) => { const c = s.w.crates[0]; Object.assign(c, { x: d.p[0], y: d.p[1], z: d.p[2], vy: d.v[1], kv: [d.v[0], d.v[2]], on: null, held: null, live: false }); s.w.fit(c); };
+    const put = (s, d) => { const c = s.w.crates[0]; Object.assign(c, { x: d.p[0], y: d.p[1], z: d.p[2], vy: 0, kv: null, live: false }); s.w.fit(c); };
+    const a = sim(st, 60), b = sim(st, 20, 5, 0, -5), ca = a.take(0, [0, 0, 0]), cb = b.w.crates[0];
+    a.p.throw(); fly(b, { p: [ca.x, ca.y, ca.z], v: [ca.kv[0], ca.vy, ca.kv[1]] });
+    for (let i = 0; i < 20; i++) { a.tick(3); b.tick(1); }                              // 1 秒：a の球は、的に当たって落ちた。b の球は、的を通りぬけて飛んでいる
+    assert.deepEqual(a.struck, [0]); assert.ok(a.w.plates[0].down, '投げた人の端末で、的に当たっていない');
+    assert.ok(!b.struck.length && !b.w.plates[0].down && cb.z > 5.6 && !cb.on, `仲間の端末が、自分で「当たった」を決めた／球が飛んでいない (z=${cb.z})`);
+    const t = a.w.plates[0].hitT; b.w.hit(0, t); b.tick();
+    assert.ok(b.w.plates[0].down && !b.struck.length, '知らせ（w.hit）で、的が押されない／知らせで w.struck に入った');
+    a.rest(ca); b.rest(cb); put(b, { p: [ca.x, ca.y, ca.z] }); b.tick();                 // 止まった場所の知らせで、球の場所がそろう
+    assert.ok(near(cb.x, ca.x) && near(cb.z, ca.z) && cb.y === ca.y, '止まった球の場所が、端末でちがう');
+    const late = sim(st, 30, -5, 0, -5); late.w.hit(0, t); put(late, { p: [ca.x, ca.y, ca.z] }); late.tick();
+    assert.ok(late.w.plates[0].down && !late.struck.length, 'あとから入った端末で、的が押されていない');
+    for (const s of [a, b, late]) { s.sec(BALL_BACK + 1); assert.ok(home(s.w.crates[0]) && s.w.plates[0].down, `${s.fps} コマの端末：球が元の場所へ戻らない／当たったままの的が戻った`); }
+    // 時間で戻る的（4 秒）：当たった時刻 t1 だけで決まる。どの端末でも、同じ時刻（部屋の時計）に戻る。古い時刻の知らせでは、短くならない
+    const t1 = 100000, down = (s, now) => { s.w.step(1 / s.fps, now, []); return s.w.plates[1].down; };
+    for (const s of [a, b, late]) { s.w.hit(1, t1); s.w.hit(1, t1 - 3000); assert.equal(s.w.plates[1].hitT, t1, '古い知らせが、新しい時刻を上書きした'); }
+    for (const s of [a, b, late]) assert.ok(down(s, t1 + 3900) && !down(s, t1 + 4100), `${s.fps} コマの端末：4 秒で戻る的が、時刻どおりに戻らない`);
+    const old = sim(st, 30); old.w.hit(1, t1); assert.ok(!down(old, t1 + 60000), '戻ったあとで入った端末で、的が押されている');
+    a.w.hit(7, t1); a.w.hit(0, NaN);                                                   // ない番号・こわれた時刻の知らせでも、こわれない
+    assert.ok(a.w.plates[0].hitT === t);
+  });
+
+  group('バンパー：近づいた体を、まん中から外へ毎秒 bump m ではね飛ばす（どの向きからでも。0.8m はねて、着地は、まん中から 4.7〜5.1m）。飛んでいる間は、舵が少ししかきかない', () => each(fps => {
+    for (const [dx, dz] of [[0, -1], [0, 1], [1, 0], [-1, 0], [0.6, 0.8], [-0.8, -0.6]]) {
+      const s = sim(stage({ boxes: [floor, bumper(0, 0, 0)] }), fps, dx * 2.5, 0, dz * 2.5), { w, p } = s;
+      s.until('はね飛ばされる', () => p.flung, 3, -dx, -dz);
+      assert.ok(near(Math.hypot(p.x, p.z), BUMP.r, 0.15) && near(p.kvx, dx * 7, 0.2) && near(p.kvz, dz * 7, 0.2) && p.vy > 3.4 && !p.grounded, `${fps} コマ：はね飛ばす向き・速さがちがう (${p.kvx}, ${p.vy}, ${p.kvz})`);
+      assert.ok(w.bumpers[0].hot !== undefined);
+      let top = 0; s.until('着地', () => { top = Math.max(top, p.y); return p.grounded; }, 3);
+      const d = Math.hypot(p.x, p.z);
+      assert.ok(d > 4.7 && d < 5.1 && top > 0.65 && top < 0.8 && near(p.x * dz - p.z * dx, 0, 0.05), `${fps} コマ：着地点がちがう (${d.toFixed(2)}m、てっぺん ${top.toFixed(2)})`);
+      s.sec(2); assert.ok(Math.hypot(p.x, p.z) < 6 && !p.flung && s.falls === 0, `${fps} コマ：すべりすぎる (${Math.hypot(p.x, p.z)})`);
+    }
+    // 飛んでいる間、横へ倒しつづけても 0.8m までしかずれない。外へ・内へ倒しても、着地は 4.4〜5.5m
+    for (const [mx, mz, lo, hi] of [[1, 0, 4.7, 5.2], [0, -1, 5.2, 5.5], [0, 1, 4.4, 4.65]]) {
+      const s = sim(stage({ boxes: [floor, bumper(0, 0, 0)] }), fps, 0, 0, -2.5), { p } = s;
+      s.until('はね飛ばされる', () => p.flung, 3, 0, 1); s.until('着地', () => p.grounded, 3, mx, mz);
+      assert.ok(Math.abs(p.x) < 0.8 && -p.z > lo && -p.z < hi, `${fps} コマ：飛んでいる間に、舵がききすぎる (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+    }
+  }));
+
+  group('バンパー：上には立てない（乗ると飛ばされる）。跳んで当たっても、高くはねない。つかまれない。軽い箱は持ったまま飛び、重い箱からは手が離れる。持ち上げられている人は飛ばない', () => each(fps => {
+    const st = stage({ boxes: [floor, bumper(0, 0, 0)], crates: [cell(5, 0, 5), { x: 0, y: 0, z: -2.2, s: 1, heavy: true, solo: true }] });
+    let s = sim(st, fps, 0.1, 1.2, 0.05), { w, p } = s;
+    s.tick(); assert.ok(p.flung && !p.grounded, `${fps} コマ：バンパーの上に立てる`);
+    s.until('着地', () => p.grounded, 3); assert.ok(p.y === 0 && Math.hypot(p.x, p.z) > 3.2 && Math.hypot(p.x, p.z) < 4, `${fps} コマ：上から飛ばされた先がちがう (${p.x}, ${p.y}, ${p.z})`);
+    // 跳んで当たる・2 本の間で行き来する、のどちらでも、足は「跳んだ高さ（1.1m）」より上がらない（バンパーで、高い段に届かせない）
+    for (const far of [1.2, 1.5, 1.8, 2.2]) {
+      s = sim(st, fps, 3, 0, 0); ({ w, p } = s); let top = 0, jumped = false, hit = false;
+      for (let i = 0; i < 3 * fps; i++) { if (!jumped && p.x < far) { p.jump(); jumped = true; } s.tick(1, hit ? 0 : -1, 0); hit ||= p.flung; top = Math.max(top, p.y); }
+      assert.ok(jumped && hit && top < 1.2 && p.x > 3, `${fps} コマ：跳んで当たると、高くはねる (高さ ${top.toFixed(2)}、x=${p.x.toFixed(2)})`);
+    }
+    // 「つかむ」を押したまま当たっても、柱にぶら下がらない・張りつかない
+    s = sim(st, fps, 0, 0, -2.5); ({ w, p } = s);
+    Object.assign(p, { x: 2.5, z: 0, ry: -Math.PI / 2 }); p.grabStart();
+    let hit = false; for (let i = 0; i < 3 * fps; i++) { s.tick(1, hit ? 0 : -1, 0); hit ||= p.flung; assert.ok(!p.hang, `${fps} コマ：バンパーにつかまった`); }
+    assert.ok(p.x > 3, `${fps} コマ：「つかむ」を押していると、飛ばされない (${p.x})`); p.grabEnd();
+    assert.equal(w.ledge(0, -0.7, 0, 0, 1), null, 'バンパーの上面が、よじ登れる縁になっている');
+    // 軽い箱を持ったまま
+    const c = s.take(0, [0, 0, -2.5]); s.until('はね飛ばされる', () => p.flung, 3, 0, 1); s.until('着地', () => p.grounded, 3);
+    assert.ok(p.carry === c && c.held && near(Math.hypot(c.x - p.x, c.z - p.z), 0.75, 0.05), `${fps} コマ：飛ばされて、軽い箱を落とした`); p.grabEnd(); move(c, 5, 0, 5); w.fit(c); s.sec(0.5);
+    // 重い箱をつかんだまま（箱は、柱の南 2.2m。その北がわ＝柱との間に立って、箱を引く）
+    const h = w.crates[1]; Object.assign(p, { x: 0, y: 0, z: -1.3, ry: Math.PI, grounded: true, kvx: 0, kvz: 0 }); s.tick();
+    assert.equal(p.grabStart(), h); s.until('はね飛ばされる', () => p.flung, 3, 0, 1); s.tick(2);
+    assert.ok(!p.carry && !p.grab, `${fps} コマ：飛ばされても、重い箱をつかんだまま`); assert.ok(near(h.y, 0) && Math.abs(h.x) < 0.01, '重い箱が、飛ばされた');
+    // 持ち上げられている人（frozen）は、手元ごと運ばれるだけ
+    s = sim(st, fps, 0, 0.9, -0.7); ({ w, p } = s); p.frozen = true; p.grounded = false; s.sec(0.5);
+    assert.ok(p.kvx === 0 && p.kvz === 0 && near(p.z, -0.7), `${fps} コマ：持ち上げられている人が、飛ばされた`);
+  }));
+
+  group('バンパーで渡る：bump 7 なら、柱のまん中から 4.8m 先の岸（同じ高さ）へ、何もしなくても着く。8.4m 先の岸へは、仲間の頭の上から飛ばされて「つかむ」を押していても届かない', () => each(fps => {
+    const st = far => stage({ boxes: [B(0, 0, 0.3, 6, 3.4, 1), B(0, 0, -far - 10, 6, 20, 1), bumper(0, 0, 0)], cps: [CP(0, 0, 1.5)] });   // 岸は z -1.4 まで。向こう岸は z -far から先
+    for (const [mx, mz] of [[0, 0], [0, 1], [0, -1], [1, 0]]) {
+      const s = sim(st(4.8), fps, 0, 0, -1.25), { p } = s;
+      s.until('はね飛ばされる', () => p.flung, 3, 0, 1); s.until('向こう岸に着く', () => p.grounded && p.z < -4.4, 4, mx, mz);
+      assert.ok(p.y === 0 && s.falls === 0, `${fps} コマ：4.8m 先の岸に着けない`);
+    }
+    for (const up of [0, 1.3, 1.45]) {                                                // 地面から／仲間の頭の上（1.3）から／そこで少し浮いた所から
+      const s = sim(st(8.4), fps, 0, up, up ? -0.8 : -1.25), { p } = s; p.grounded = !up;
+      s.until('はね飛ばされる', () => p.flung, 3, 0, up ? 0 : 1); p.grabStart();
+      for (let i = 0; i < 6 * fps && !s.falls; i++) { s.tick(1, 0, -1); assert.ok(!(p.grounded && p.z < -8), `${fps} コマ：8.4m 先の岸に着いた（高さ ${up} から）`); }
+      assert.equal(s.falls, 1, `${fps} コマ：8.4m のすき間に落ちていない`);
+    }
+  }));
+
+  group('バンパーと箱：軽い箱・球は、外へ飛ぶ（bump 7 で、球 6.4m・軽い箱 6.55m 先）。重い箱・レールの箱は動かない。投げた球は、バンパーではね返って、的に当たる', () => each(fps => {
+    const st = stage({ boxes: [floor, bumper(0, 0, 0)], plates: [target(0, 0.8, -5.5)], crates: [ball(8, 0, 8), cell(8, 0, 5), { x: -1.15, y: 0, z: 0, s: 1, heavy: true }, lever(-1, 0, -1.2, 'z')] });
+    const s = sim(st, fps, 9, 0, 0), { w, p } = s, [b, c, h, l] = w.crates;
+    s.sec(0.5); assert.ok(near(h.x, -1.15) && near(l.z, -1.2) && !h.kv && !l.kv, `${fps} コマ：重い箱・レールの箱が、飛ばされた`);
+    move(b, 0, 0, -0.8); w.fit(b); move(c, 0.9, 0, 0.3); w.fit(c); b.moved = c.moved = false;
+    s.tick(); assert.ok(b.kv && near(b.kv[1], -7) && c.kv && c.kv[0] > 6 && b.moved && c.moved && w.bumpers[0].hot, `${fps} コマ：そばに置いた球・軽い箱が、飛ばない`);
+    s.rest(b); s.rest(c);
+    assert.ok(near(b.z, -6.4, 0.1) && near(b.x, 0) && near(Math.hypot(c.x, c.z), 6.55, 0.1) && !w.plates[0].down, `${fps} コマ：飛んだ先がちがう (球 ${b.z}、箱 ${Math.hypot(c.x, c.z)})`);
+    s.sec(BALL_BACK + 0.5); assert.ok(home(b) && near(Math.hypot(c.x, c.z), 6.55, 0.1), `${fps} コマ：飛ばされた球が戻らない／軽い箱まで戻った`);
+    // 南 8.6m から投げた球：行きは的の上を通り、バンパーではね返って、帰りに的（まん中の高さ 0.8m）に当たる
+    s.take(0, [0, 0, -8.6]); p.throw(); let bounced = false;
+    s.until('球が止まる', () => { if (b.kv?.[1] < 0) bounced = true; if (!bounced) assert.ok(!s.struck.length, `${fps} コマ：行きの球が、的に当たった`); return b.on && !b.kv; }, 6);
+    assert.ok(bounced && w.plates[0].down, `${fps} コマ：はね返った球が、的に当たらない (はね返り ${bounced}, z=${b.z})`);
+    assert.deepEqual(s.struck, [0]);
+  }));
+
+  group('バンパーと 2〜4 人：仲間の体へ飛ばされても、はまらない・上へ登っていかない。仲間に囲まれても、仲間がどけば出られる。仲間の頭の上からも飛ぶ。投げられた仲間も、こわれない', () => each(fps => {
+    const st = stage({ boxes: [floor, bumper(0, 0, 0), bumper(6, 0, 0), bumper(6, 0, 2.4)] });
+    // 飛ばされる先に、仲間が立っている（柱のまん中から 1.5m）：横へ倒せば、4 秒で 1.5m より離れる
+    let s = sim(st, fps, 0, 0, -0.95), { p } = s; s.friends = [[0, 0, -1.5, 1]];
+    let top = 0; for (let i = 0; i < 4 * fps; i++) { s.tick(1, 1, 0.3); top = Math.max(top, p.y); }
+    assert.ok(top < 0.85 && Math.hypot(p.x, p.z) > 1.5 && s.falls === 0, `${fps} コマ：仲間へ飛ばされて、はまった／登った (${p.x.toFixed(2)}, ${p.z.toFixed(2)}、高さ ${top.toFixed(2)})`);
+    // 3 人に囲まれている（4 人め）：どこへも出られないが、足は 0.8m より上がらない。仲間がどけば、2 秒で出られる
+    s = sim(st, fps, 0, 0, -0.8); ({ p } = s); s.friends = [[0, 0, -1.4, 1], [0.5, 0, -1.3, 1], [-0.5, 0, -1.3, 1]];
+    top = 0; for (let i = 0; i < 5 * fps; i++) { s.tick(1, Math.sin(i / fps * 3), -1); top = Math.max(top, p.y); assert.ok([p.x, p.y, p.z, p.vy, p.kvx, p.kvz].every(Number.isFinite)); }
+    assert.ok(top < 0.85 && s.falls === 0, `${fps} コマ：囲まれて、上へ登っていく (高さ ${top.toFixed(2)})`);
+    s.friends = []; s.sec(2, 0, -1); assert.ok(Math.hypot(p.x, p.z) > 2.5, `${fps} コマ：仲間がどいても、出られない (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+    // 仲間の頭の上（足の高さ 1.3m）でも飛ばされる：はね上がらないので、着地は、地面から飛ばされたとき（4.7〜5.1m）より近い
+    s = sim(st, fps, 0, 1.3, -0.8); ({ p } = s); s.friends = [[0, 0, -0.8, 1]]; s.tick(2);
+    assert.ok(p.kvz < -5, `${fps} コマ：仲間の頭の上では、飛ばされない`); s.until('地面に着く', () => p.grounded && p.y === 0, 3);
+    assert.ok(-p.z > 3 && -p.z < 4.3 && p.y === 0, `${fps} コマ：頭の上から飛ばされた先がちがう (${p.z})`);
+    // 2 人ぶん積んだ上（足の高さ 2.6m）は、柱より 0.3m より上：飛ばされない
+    s = sim(st, fps, 0, 2.6, -0.8); ({ p } = s); p.grounded = false; s.tick(2); assert.ok(!p.flung, `${fps} コマ：柱より高い所の体が、飛ばされた`);
+    // 投げられた仲間（水平 4・上 6.5）が、バンパーへ飛びこむ：数値がこわれず、着地して歩ける
+    for (const z of [-3, -2, -1.2]) {
+      s = sim(st, fps, 0, 0.9, z); ({ p } = s); Object.assign(p, { grounded: false, vy: 6.5, kvz: 4 });
+      s.until('着地', () => { assert.ok([p.x, p.y, p.z, p.vy].every(Number.isFinite) && p.y < 4); return p.grounded; }, 5);
+      const x = p.x; s.sec(1.5, 1, 0); assert.ok(p.x > x + 1 || Math.hypot(p.x, p.z) > 3, `${fps} コマ：投げられてバンパーに当たったあと、歩けない`);
+    }
+    // 2 本のバンパーの間（まん中どうし 2.4m）：行ったり来たりしても、横へ倒せば 4 秒で出られる
+    s = sim(st, fps, 6, 0, 1.2); ({ p } = s); top = 0;
+    for (let i = 0; i < 4 * fps; i++) { s.tick(1, i < fps / 2 ? 0 : -1, i < fps / 2 ? 1 : 0); top = Math.max(top, p.y); }
+    assert.ok(p.x < 4.5 && top < 0.85 && s.falls === 0, `${fps} コマ：2 本のバンパーの間から出られない／行き来するうちに高く上がる (${p.x.toFixed(2)}, ${p.z.toFixed(2)}、高さ ${top.toFixed(2)})`);
+  }));
+
+  group('ボット（b.toss）と重さ：球を投げて的に当て、的で上がる床に乗れる。球を持った人は 1 人ぶん・軽い箱を持った人は 2 人ぶん（FPS の指定で動く）', () => {
+    const lift = { b: B(6, 0, 6, 2, 2, 0.4, 3), to: [0, 1, 0], mode: 'hold', on: [0] };
+    const b = bot({ plates: [target(0, 2, 6), WP(-6, 0, -6, 2)], movers: [lift], crates: [ball(2, 0, -2), cell(-6, 0, -3)] }), { p, w } = b;
+    b.toss(0, [0, 0], [0, 6]); assert.ok(w.plates[0].down, `ボットが投げた球が、的に当たらない ${b.where()}`);
+    b.go([6, 6]); b.wait('的で動く床が上がる', () => near(p.y, 1), 3);
+    b.wait('投げた球が、置き場に戻る', () => home(w.crates[0]) && w.crates[0].on, 8); b.grab(0); b.go([-6, -6]); run(b, 0.6); assert.ok(p.carry?.ball && !w.plates[1].down && w.plates[1].load === 1, '球を持った人が、2 人ぶんに数えられた');
+    p.grabEnd(); b.grab(1); b.go([-6, -6]); run(b, 0.3); assert.ok(w.plates[1].down && w.plates[1].load === 2, '軽い箱を持った人が、2 人ぶんに数えられない');
+    assert.equal(b.falls, 0);
+  });
+
+  group('点検（lint）とつなぎ（join）：まとあて・バンパーの正しいステージは通し、わざと入れたまちがいは見つける。つないでも、場所がずれるだけ', () => {
+    const lift = { b: B(-8, 0, 8, 2, 2, 0.4, 3), to: [0, 2, 0], mode: 'hold', on: [0, 1], any: true };
+    const good = o => stage({ boxes: [floor, bumper(6, 0, 6)], plates: [target(0, 2, 6), target(3, 1.5, 6, 4)], movers: [lift], crates: [ball(0, 0, 2)], cps: [CP(0, 0, 0)], ...o });
+    assert.deepEqual(lint(good()), []);
+    const bad = (o, text, n = 1) => { const found = lint(good(o)); assert.ok(found.length === n && found.every(k => text.test(k)), `点検が見つけない／ほかのものまで見つけた：${text}（${found.join('｜')}）`); };
+    bad({ crates: [{ x: 0, y: 0, z: 2, s: 0.8 }] }, /（的）に当てる球が、ステージにない/, 2);   // 的 2 つのそれぞれについて知らせる
+    bad({ plates: [target(0, 2, 6), target(3, -0.5, 6)] }, /（的）のまん中が、箱の中にある/);
+    bad({ plates: [target(0, 2, 6), target(3, 5, 6)] }, /（的）.*に、球が届く足場がない/);
+    bad({ plates: [target(0, 2, 6), target(3, 1.5, 6, 0)] }, /（的）の hold 0 は/);
+    bad({ boxes: [floor, bumper(6, 0, 6), B(7.6, 2, 6, 1, 1, 2)] }, /（バンパー）のまん中から 1.6m 以内に、体をさえぎる箱 2 がある/);
+    bad({ boxes: [floor, bumper(6, 0, 6, 20)] }, /（バンパー）の速さ 20 が、3〜13 でない/);
+    bad({ boxes: [floor, bumper(6, 1, 6)] }, /（バンパー）の真下に、床がない/);
+    bad({ crates: [ball(6, 0, 7.2)] }, /（球）の置き場が、バンパーから 1.6m 以内にある/);
+    bad({ boxes: [floor, bumper(2, 0, 0)] }, /（バンパー）が、セーブ地点 0 から 2.5m 以内にある/);
+    bad({ crates: [ball(-8, 0, 8)] }, /（球）の置き場が、動く床の上にある/);
+    const half = () => ({ ...good(), goal: { x: 9, y: 0, z: 9 } });
+    const j = join(kit, { name: 'j', first: ['x', half], second: ['y', half], off: [100, 50], link: () => ({ boxes: [B(0, 0, 30, 6, 6, 1)], cps: [CP(0, 0, 30, 'l')] }) });
+    assert.deepEqual(lint(j), []);
+    const w = makeWorld(j);
+    assert.ok(w.bumpers.length === 2 && near((w.bumpers[1].x0 + w.bumpers[1].x1) / 2, 106) && near(w.plates[2].x, 100) && w.plates[2].kind === 'target' && near(w.crates[1].z, 52) && w.crates[1].ball && w.movers[1].on.join() === '2,3', 'つないだステージで、バンパー・的・球の場所や番号がずれていない');
+  });
+}
+
+/* ── ステージ 7・8 の見直しで見つかった不具合の検査（ベルトの上で重なった箱・回る床の上での体の向き・乗り場の縁とゴンドラ・ななめに転がすゆきだま・さがっているつららの重さ） ── */
+group('ベルト：重ねて置いた 2 つの箱は、止め合わずに、どちらも先まで運ばれる', () => {
+  const b = bot({ boxes: [floor, kit.belt(B(0, 0.3, 6, 10, 1.5, 0.3), 0.8, 0)], crates: [cell(-4, 0.3, 6), cell(-4, 1.1, 6)] }), [lower, upper] = b.w.crates;
+  run(b, 14);
+  assert.ok(lower.x > 4.5 && upper.x > 3.5 && Math.abs(lower.x - upper.x) >= 0.8 - 1e-6, `重ねた箱が、ベルトの上で止まった／重なったまま (下 ${lower.x.toFixed(2)}・上 ${upper.x.toFixed(2)})`);
+});
+group('メリーゴーラウンド：スティックを倒している間、体の向きはスティックの向きにそろう（床の回転で、先へ回らない）', () => {
+  const b = bot({ movers: [kit.turntable(0, 0.2, 0, 6)] }), { p } = b;
+  b.place(0, 0.2, -4.5); p.ry = 0; run(b, 1.5, 0, 1);
+  assert.ok(p.on?.m?.da && Math.abs(Math.atan2(Math.sin(p.ry), Math.cos(p.ry))) < 0.02, `回る床の上で北へ歩いた体の向きが、北から ${(p.ry * 180 / Math.PI).toFixed(1)} 度ずれた ${b.where()}`);
+});
+group('かんらんしゃ：乗り場の縁（ゴンドラとのすき間 0.2m）に立っている人を、通りすぎるゴンドラが押し出さない', () => {
+  const b = bot({ boxes: [floor, B(-3.2, 1, 4, 3, 3, 1)], movers: [...kit.wheel(0, 1, 4, 4, 4)] }), { p } = b;
+  b.place(-1.75, 1, 4); run(b, 20);
+  assert.ok(near(p.x, -1.75, 0.05) && near(p.z, 4, 0.05) && near(p.y, 1), `乗り場の縁に立っていた人が、ゴンドラに押された ${b.where()}`);
+});
+group('ゆきだま：ななめに転がしても、進んだ長さだけ太る（4m で 1m）', () => {
+  const k = Math.SQRT1_2, b = bot({ boxes: [kit.snow(B(0, 0, 0, 24, 24, 1))], crates: [kit.snowball(-5, 0, -5)] }), { p } = b, c = b.w.crates[0];
+  b.place(-5 - 0.95 * k, 0, -5 - 0.95 * k); run(b, 0.1); b.face(c.x, c.z); assert.equal(p.grabStart(), c);
+  const [x0, z0] = [c.x, c.z]; hold(b, '玉を、ななめに 4m 転がす', k, k, () => Math.hypot(c.x - x0, c.z - z0) >= 4, 20);
+  assert.ok(near(c.s, 1, 0.03), `ななめに 4m 転がした玉が ${c.s.toFixed(3)}m（1m のはず）`);
+});
+group('つらら：さがっている間は、真下のうすい氷に重さを数えない', () => {
+  const b = bot({ boxes: [B(-6, 0, 0, 8, 6, 1), B(8, 0, 0, 8, 6, 1), B(1, 5, 0, 4, 4, 1), B(1, -4, 0, 8, 8, 1)], movers: [kit.thinIce(1, 0, 0, 6, 4)], crates: [kit.icicle(1, 4, 0, 2.5, 1)], cps: [CP(-6, 0, 0)] }), m = b.w.movers[0];
+  for (let i = 0; i < 3 * FPS; i++) { b.tick(); assert.ok(!m.gone && m.clock === 0 && m.wt === 0, `さがっているつらら（氷の 1.5m 上）で、うすい氷にひびが入った (重さ ${m.wt})`); }
 });

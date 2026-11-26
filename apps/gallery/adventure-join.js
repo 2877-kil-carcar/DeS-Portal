@@ -27,7 +27,7 @@ function move(s, [dx, dz], base, tag) {
     warps: (s.warps || []).map(k => ({ ...at(k), to: [k.to[0] + dx, k.to[1], k.to[2] + dz] })),
     ropes: (s.ropes || []).map(at),                                                 // ジップラインの to は、はじめの点からの向きなので、ずらさない
     cranes: (s.cranes || []).map(k => Object.fromEntries(['x', 'z', 'y'].map(a => { const v = k[a], e = a === 'y' ? 0 : d(a); return [a, Array.isArray(v) ? [v[0] + base.crates, v[1] + e, v[2] + e] : v + e]; }))),   // クレーン：レバーの番号と、x・z の場所
-    deco: (s.deco || []).map(o => o.beacon ? { ...o, beacon: [o.beacon[0] + dx, o.beacon[1], o.beacon[2] + dz] } : at(o)),
+    deco: (s.deco || []).map(o => o.beacon ? { ...o, beacon: [o.beacon[0] + dx, o.beacon[1], o.beacon[2] + dz] } : o.lights ? { ...o, lights: o.lights.map(q => [q[0] + dx, q[1], q[2] + dz]) } : at(o)),
     goal: s.goal && at(s.goal), objective: s.objective && on(s.objective),
   };
 }
@@ -38,7 +38,7 @@ export function join(kit, { name, sky, yaw, first: [id0, make0], second: [id2, m
   const a = make0(kit), b = make2(kit), l = { boxes: [], plates: [], movers: [], crates: [], ...link(kit) };
   if (a.kill !== b.kill) throw new Error(`${name}: 前半と後半の kill がちがう（${a.kill}・${b.kill}）`);
   if (!l.cps?.length) throw new Error(`${name}: つなぎに、入口のセーブ地点がない`);
-  const st = { name, sky: sky || a.sky, kill: a.kill, yaw: yaw ?? a.yaw, parts: [] };
+  const st = { name, sky: sky || a.sky, look: a.look, kill: a.kill, yaw: yaw ?? a.yaw, parts: [] };   // look（明るさ・星）は、前半のもの
   for (const k of LISTS) st[k] = [];
   [[a, [0, 0], id0, a.name], [l, [0, 0], null, name], [b, off, id2, b.name]].forEach(([s, o, id, title], k) => {
     const base = Object.fromEntries(LISTS.map(key => [key, st[key].length])), part = move(s, o, base, k + ':');
