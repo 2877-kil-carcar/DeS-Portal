@@ -22,10 +22,11 @@ export function makeBot(stage, cp = 0) {
   // friendGrip：その仲間が回しているハンドルの番号（なければ null）
   const api = { w, p, FPS, friend: null, friendGrip: null, get falls() { return falls; }, get now() { return now; } };
   const tick = api.tick = (mx = 0, mz = 0) => {
-    const me = [p.x, p.y, p.z, p.carry && !p.carry.heavy ? 2 : 1], f = api.friend;  // 軽い箱を持っている間は、2 人ぶんの重さ
+    const me = [p.x, p.y, p.z, p.carry && !p.carry.heavy && !p.carry.ball ? 2 : 1], f = api.friend;  // 軽い箱を持っている間は、2 人ぶんの重さ
     const g = f && w.groundBox(f[0], f[2], f[1]), deck = g && Math.abs(f[1] - g.y1) < 0.05 && g.m;   // 仲間が立っている動く床（宙に浮いて見える仲間は、運ばれない）
     now += 1000 * DT; w.step(DT, now, f ? [me, f] : [me], [p.crank, api.friendGrip].filter(h => h != null));
     if (deck) deck.d.forEach((v, i) => { f[i] += v; });
+    if (deck?.da) [f[0], f[2]] = w.spun(deck, f[0], f[2]);                         // メリーゴーラウンドの上の仲間は、まん中のまわりを回る
     p.step(DT, mx, mz);
     if (p.events.includes('fell')) { falls++; api.fellAt = api.last; }
     if (p.events.includes('goal')) p.goal = true;
@@ -57,8 +58,8 @@ export function makeBot(stage, cp = 0) {
   api.face = (x, z) => { p.ry = Math.atan2(x - p.x, z - p.z); };
   // 箱 i のそばへ行ってつかむ（from: つかむときに立つ場所。省くと、いまいる側から近づく）
   api.grab = (i, from) => {
-    const c = w.crates[i], d0 = Math.hypot(p.x - c.x, p.z - c.z);
-    api.go(from || [c.x + (p.x - c.x) / d0, c.z + (p.z - c.z) / d0]); api.face(c.x, c.z);
+    const c = w.crates[i], d0 = Math.hypot(p.x - c.x, p.z - c.z), k = c.ball ? 0.8 : 1;   // まとあての球は小さい（0.5m）ので、0.8m まで寄る（1m からでは、手が届かないことがある）
+    api.go(from || [c.x + (p.x - c.x) / d0 * k, c.z + (p.z - c.z) / d0 * k]); api.face(c.x, c.z);
     assert.equal(p.grabStart(), c, `${name}: 箱 ${i} をつかめない ${where()}`);
   };
   // 持っている軽い箱を、(x, z) の上に置く
@@ -127,6 +128,13 @@ export function makeBot(stage, cp = 0) {
     assert.equal(p.rope, i, `${name}: とって・ロープ・ふうせん ${i} をつかめない ${where()}`);
     if (pred) { api.wait(`とって・ロープ・ふうせん ${i} を放すとき`, pred, 60); p.grabEnd(); }
   };
+  // まとあて：球 i を取り、from に立って、at = [x, z] のほうへ投げる（p.throw）。球が止まる（的に当たって落ちる・床に着く）まで待つ
+  api.toss = (i, from, at) => {
+    const c = w.crates[i];
+    api.grab(i); api.go(from); api.face(...at);
+    assert.equal(p.throw(), c, `${name}: 球 ${i} を投げられない ${where()}`);
+    api.wait(`投げた球 ${i} が止まる`, () => c.on, 6);
+  };
   // 検査のために、キャラをその場所へ置く（セーブ地点 cp も指定できる）
   api.place = (x, y, z, cp) => { Object.assign(p, { x, y, z, vy: 0, hvx: 0, hvz: 0, grounded: true }); if (cp != null) p.cp = cp; };
   api.wait('空から着地', () => p.grounded, 6);
@@ -180,6 +188,7 @@ export function view(b, part) {
     center: m => { const [x, z] = b.center(M(m)); return [x - dx, z - dz]; },
     hop: (m, reach) => b.hop(M(m), reach), ride: (m, f) => b.ride(M(m), f), board: m => b.board(M(m)), tram: (m, off) => b.tram(M(m), P(off)),
     fanUp: (i, spot, y, landing) => b.fanUp(C(i), P(spot), y, P(landing)), climb: (f, t) => b.climb(P(f), P(t)), hoist: (f, t) => b.hoist(P(f), P(t)),
+    toss: (i, from, at) => b.toss(C(i), P(from), P(at)),
     crank: (h, pred) => b.crank(h + base.handles, pred), hang: (i, pred, from) => b.hang(i + base.ropes, pred, P(from)), place: (x, y, z, cp) => b.place(x + dx, y, z + dz, cp == null ? cp : cp + base.cps),
   };
 }
