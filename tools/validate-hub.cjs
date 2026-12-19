@@ -134,7 +134,7 @@ test('bear admin passwords and sessions are isolated per alliance',()=>{
 test('gift code, gallery, fortress desk and forms lead navigation without changing default module',()=>{
  const app=fs.readFileSync(path.join(root,'assets/app.js'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8'),css=fs.readFileSync(path.join(root,'assets/app.css'),'utf8');
  assert.ok(app.includes("const primaryNavigationIds = ['redeem', 'gallery', 'toride', 'forms', 'bear', 'games', 'formation', 'svs']"));
- assert.ok(app.includes("path:'https://toride-shinsei.shunya3624716.workers.dev/'"));
+ assert.ok(app.includes("path:'https://toride-shinsei.pages.dev/'"));
  assert.ok(app.includes('primaryNavigationIds.map(id=>modules.find(m=>m.id===id))'));
  assert.ok(app.includes("['redeem','gallery','toride','forms','bear']"));
  assert.ok(css.includes('.mobile-dock{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))'));
