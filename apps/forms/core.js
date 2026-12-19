@@ -1,6 +1,6 @@
 (function(root){
   'use strict';
-  const sections=[{id:'toride',label:'砦'},{id:'svs',label:'SvS'},{id:'shimryu',label:'霜竜'},{id:'heiki',label:'兵器リーグ'},{id:'imin',label:'移民',subs:[{id:'imin_futsuu',label:'普通移民'},{id:'imin_tokubetsu',label:'特別移民'}]}];
+  const sections=[{id:'toride',label:'砦'},{id:'svs',label:'SvS'},{id:'imin',label:'移民',subs:[{id:'imin_futsuu',label:'普通移民'},{id:'imin_tokubetsu',label:'特別移民'}]}];
   const groups=sections.flatMap(s=>s.subs||[s]);
   const fields=groups.flatMap(x=>[x.id+'_form',x.id+'_sheet']);
   function safeUrl(value){

@@ -34,9 +34,9 @@ async function connectedForms(){
  return {...s,writes,opened,savedMemo,click,failSave:()=>{failSave=true;},submit:()=>s.node('link-form').handlers.submit({preventDefault(){}})};
 }
 (async()=>{
- await test('forms retain 12 link fields, 6 groups and one shared memo',()=>{
-  assert.equal(U.fields.length,12);assert.equal(U.sections.length,5);assert.equal(U.groups.length,6);assert.equal(U.sharedMemoKey,'2856_forms_memo');
-  assert.equal(U.sections[3].id,'heiki');assert.equal(U.sections[3].label,'兵器リーグ');
+ await test('forms retain 8 link fields, 4 groups and one shared memo',()=>{
+  assert.equal(U.fields.length,8);assert.equal(U.sections.length,3);assert.equal(U.groups.length,4);assert.equal(U.sharedMemoKey,'2856_forms_memo');
+  assert.deepEqual(U.groups.map(g=>g.label),['砦','SvS','普通移民','特別移民']);assert.ok(!U.fields.some(f=>/^(shimryu|heiki)_/.test(f)));
   assert.equal(U.memoKey('toride'),'2856_toride_memo');assert.ok(U.fields.includes('imin_tokubetsu_sheet'));
  });
  await test('forms reject executable/credential URLs and update only one field',()=>{
@@ -107,14 +107,14 @@ async function connectedForms(){
  await test('forms preview is usable with denied localStorage and creates no requests',async()=>{
   const s=sandbox();s.ctx.FormUtils=U;s.ctx.localStorage={getItem(){throw Error('denied');},setItem(){throw Error('denied');}};
   vm.runInContext(read('apps/forms/app.js'),s.ctx,{filename:'forms/app.js'});
-  assert.equal(s.node('sections').children.length,6);assert.ok(s.node('status').textContent.includes('プレビュー'));
+  assert.equal(s.node('sections').children.length,4);assert.ok(s.node('status').textContent.includes('プレビュー'));
   assert.equal(s.node('head').children.length,0);
  });
  await test('forms initial load failure is visible and retryable',async()=>{
   const s=sandbox();s.ctx.FormUtils=U;s.ctx.location.search='';s.ctx.localStorage={getItem(){throw Error('denied');}};
   vm.runInContext(read('apps/forms/app.js'),s.ctx,{filename:'forms/app.js',importModuleDynamically:async()=>{throw Error('mock offline');}});
   for(let i=0;i<4;i++)await new Promise(setImmediate);
-  assert.ok(s.node('status').textContent.includes('取得できません'));assert.equal(s.node('retry').hidden,false);assert.equal(s.node('sections').children.length,6);
+  assert.ok(s.node('status').textContent.includes('取得できません'));assert.equal(s.node('retry').hidden,false);assert.equal(s.node('sections').children.length,4);
  });
  await test('forms connected edit saves only changed field and opens sanitized URL',async()=>{
   const s=await connectedForms();s.click('edit');assert.equal(s.node('modal-input').value,'https://example.invalid/original');
