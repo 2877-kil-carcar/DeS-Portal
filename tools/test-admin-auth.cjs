@@ -19,6 +19,6 @@ assert.ok(redeem.includes('globalThis.DES_ADMIN_CREDENTIALS||null'));
 assert.equal(redeemHtml.includes('管理者：isozaki'), false);
 assert.equal(redeem.includes('管理者ログイン中：isozaki'), false);
 assert.ok(redeemHtml.includes('id="adminLogoutBtn"'));
-assert.ok(svsHtml.indexOf('../../assets/admin-auth.js?v=3.38') < svsHtml.indexOf('auth.js?v=3.38'));
+assert.ok(svsHtml.indexOf('../../assets/admin-auth.js?v=3.38') < svsHtml.indexOf('"auth.js?v=4.32'));
 assert.ok(redeemHtml.indexOf('../../assets/admin-auth.js?v=3.40') < redeemHtml.indexOf('./redeem.js?v=3.74'));
 console.log('PASS shared administrator credentials: one immutable source, both apps fail closed');
