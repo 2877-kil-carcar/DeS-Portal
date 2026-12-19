@@ -197,7 +197,7 @@ function loginSuccess(user){
 // ===========================
 function sendRegistrationEmail(username){
 
-  fetch("https://formsubmit.co/ajax/shunya3624716@gmail.com", {
+  fetch("https://formsubmit.co/ajax/67e294a1dc32031709a3b208915b9958", { // 送り先はFormSubmitの別名（アドレスを隠す）
     method: "POST",
     headers: {
       "Content-Type": "application/json",
