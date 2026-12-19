@@ -1,0 +1,6 @@
+{
+  "name": "des-giftcode",
+  "pages_build_output_dir": "./public",
+  "compatibility_date": "2026-10-07",
+  "services": [{ "binding": "PROXY", "service": "des-giftcode-proxy" }]
+}
