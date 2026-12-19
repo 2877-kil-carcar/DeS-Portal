@@ -11,7 +11,7 @@
 <style>.nav-button{position:relative}.nav-alert{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#d64545;color:#fff;font-size:10px;font-weight:800;line-height:1;box-shadow:0 0 0 2px #14283d}.mobile-dock button{position:relative}.mobile-dock .nav-alert{position:absolute;top:2px;left:calc(50% + 8px);min-width:18px;height:18px;font-size:9px;box-shadow:0 0 0 2px #fff}.frostwind-schedule{grid-template-columns:repeat(6,minmax(0,1fr))}.frostwind-phase.prepare{border-left-color:#5d9b78}.frostwind-phase.exhibition{border-left-color:#8b9aaa}.frostwind-target-flow{grid-template-columns:1fr auto 1fr auto 1fr}@media(max-width:800px){.frostwind-schedule,.frostwind-target-flow{grid-template-columns:1fr}}</style>
 <script src="./assets/data.js" defer></script>
 <script src="./assets/core.js" defer></script>
-<script src="./assets/app.js?v=4.28" defer></script>
+<script src="./assets/app.js?v=4.29" defer></script>
 </head>
 <body>
 <section id="portal-entrance" aria-label="DeSポータルの入場画面" hidden></section>
@@ -25,7 +25,7 @@
   <div class="sidebar-foot"><span>非公式・試作版</span><b>GEN 01 — 17</b><small>DATA CHECK / 2026.10.08</small></div>
 </aside>
 <div class="workspace">
-<header class="topbar"><div class="breadcrumb"><button id="menu-toggle" class="icon-button mobile-only" aria-label="機能メニューを開く" aria-controls="sidebar" aria-expanded="false">☰</button><span>DeS PORTAL</span><span class="slash">/</span><strong id="breadcrumb-current">ギフトコード</strong></div><span class="version"><i></i> v4.28</span></header>
+<header class="topbar"><div class="breadcrumb"><button id="menu-toggle" class="icon-button mobile-only" aria-label="機能メニューを開く" aria-controls="sidebar" aria-expanded="false">☰</button><span>DeS PORTAL</span><span class="slash">/</span><strong id="breadcrumb-current">ギフトコード</strong></div><span class="version"><i></i> v4.29</span></header>
  <main id="main" tabindex="-1">
   <div class="page-heading"><div><p class="eyebrow" id="page-eyebrow">RALLY WORKSPACE</p><h1 id="page-title">集結を、読み解く。</h1><p class="subheading" id="page-subtitle">集結主の効果を見ながら、乗り手の役割を選ぶ。</p></div><button class="quiet-button" id="reset-settings">選択をリセット</button></div>
   <section id="view-joiners" class="view">
@@ -183,6 +183,7 @@
    <div class="reading-grid"><article class="panel reading-card"><span class="eyebrow">01 / TARGETING</span><h2>基本は前列から</h2><p>盾 → 槍 → 弓の順に配置され、通常は前列が攻撃対象になります。槍兵の特性や英雄スキルによる後列攻撃・全体攻撃は例外です。</p></article><article class="panel reading-card"><span class="eyebrow">02 / SIMULTANEOUS</span><h2>先に消えても、攻撃は残る</h2><p>両軍は同じターンで攻撃し、その損害を集計します。この教材では同じ開始状態から双方の損害を計算し、同時に差し引きます。</p></article><article class="panel reading-card"><span class="eyebrow">03 / SKILL TIMING</span><h2>「回」と「ターン」を区別</h2><p>ウェイン①は4ターンごと、ゴードン①は槍兵2回攻撃ごと。攻撃休止や固有効果があるので、すべてを同じ周期に置き換えません。</p></article></div><p class="caption" id="battle-source"></p>
   </section>
   <section id="view-svs" class="view embedded-view" hidden><div class="embed-loading">SvS補助ツールを読み込み中…</div></section>
+  <section id="view-toride" class="view embedded-view" hidden><div class="embed-loading" role="status">砦/要塞申請を読み込んでいます…</div></section>
   <section id="view-forms" class="view embedded-view" hidden><div class="embed-loading">申請フォーム一覧を読み込み中…</div></section>
   <section id="view-sources" class="view" hidden><div class="panel research-intro"><p class="eyebrow">EVIDENCE &amp; LIMITATIONS</p><h2>公式・経験談・推論を分ける。</h2><div class="evidence-levels"><span class="tag good">公式</span><span class="tag">コミュニティ等</span><span class="tag amber">経験談・推論</span></div></div><div id="source-list" class="source-list"></div></section>
   <section id="view-gallery" class="view embedded-view" hidden><div class="embed-loading" role="status">ギャラリーを読み込んでいます…</div></section>

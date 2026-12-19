@@ -37,12 +37,13 @@
     { id: 'games', label:'ミニゲーム', icon:'♠', path:'./apps/games/index.html?v=3.73', title:'ミニゲーム', eyebrow:'PLAY TOGETHER', subtitle:'みんなで楽しむオンラインゲーム' },
     { id: 'formation', label:'編成ツール', icon:'◫', path:'https://wos.henseiradar.com/', title:'編成ツール', eyebrow:'FORMATION RADAR', subtitle:'英雄・兵士の編成を確認' },
     { id: 'svs', label:'2856SvS補助ツール', icon:'⚑', path:'./apps/svs/index.html?v=3.45', title:'2856SvS補助ツール', eyebrow:'SVS OPERATIONS', subtitle:'参加管理・集結設定・振り分け・カウントアップ' },
+    { id: 'toride', label:'砦/要塞申請', icon:'♜', path:'https://toride-shinsei.shunya3624716.workers.dev/', title:'砦・要塞申請', eyebrow:'FORTRESS DESK', subtitle:'各同盟の申請・保有・報酬' },
     { id: 'forms', label:'申請フォーム一覧', icon:'▧', path:'./apps/forms/index.html?v=4.28', title:'申請フォーム一覧', eyebrow:'APPLICATION DESK', subtitle:'各種申請・スプレッドシート・端末メモ' },
     { id: 'redeem', label:'ギフトコード', icon:'◇', path:'./apps/redeem/index.html?v=4.15', title:'ギフトコード', eyebrow:'GIFT CODE REDEMPTION', subtitle:'登録と履歴を共有・まとめて交換' },
     { id: 'notes', label:'かるろすのメモ帳', icon:'▤', eyebrow:'KARUROSU NOTES', title:'かるろすのメモ帳', subtitle:'戦闘の仕組みとイベント攻略をまとめて確認。' },
     { id: 'karuro', label:'禁断のかるろ', icon:'✦', path:'./apps/karuro/index.html?v=4.18', title:'禁断のかるろ', eyebrow:'HALLOWEEN WITCH', subtitle:'' }
   ].filter(m => !window.WOS_STANDALONE || !m.path);
-  const primaryNavigationIds = ['redeem', 'gallery', 'forms', 'bear', 'games', 'formation', 'svs'];
+  const primaryNavigationIds = ['redeem', 'gallery', 'toride', 'forms', 'bear', 'games', 'formation', 'svs'];
   const navigationModules=(window.WOS_STANDALONE?modules:[...primaryNavigationIds.map(id=>modules.find(m=>m.id===id)),...modules.filter(m=>!primaryNavigationIds.includes(m.id))]).filter(m=>!m.memoOnly);
   const moduleFrames = new Map();
   let redeemAlertCount = 0;
@@ -58,7 +59,7 @@
   function mountModule(m) {
     if (!m.path || moduleFrames.has(m.id)) return;
     const panel=$('view-'+m.id), frame=document.createElement('iframe');
-    frame.title=m.label;frame.className='module-frame';frame.setAttribute('referrerpolicy','same-origin');
+    frame.title=m.label;frame.className='module-frame';frame.setAttribute('referrerpolicy','same-origin');frame.allow='clipboard-write';
     const url=new URL(m.path,location.href);if(previewMode&&url.origin===location.origin)url.searchParams.set('preview','1');frame.src=url.href;
     frame.addEventListener('load',()=>{panel.querySelector('.embed-loading').hidden=true;panelVisibility(m.id,currentView===m.id);});
     moduleFrames.set(m.id,frame);panel.append(frame);
@@ -217,8 +218,9 @@
 
   // Register new modules here; shell, routes and navigation are shared.
   $('navigation').innerHTML=navigationModules.map((m,i)=>`<button class="nav-button" data-nav="${m.id}"><span class="nav-icon" aria-hidden="true">${m.icon}</span>${m.label}${m.id==='redeem'?'<span class="nav-alert" data-redeem-alert hidden>0</span>':''}<span class="nav-num">${String(i+1).padStart(2,'0')}</span></button>`).join('');
-  const dockIds=window.WOS_STANDALONE?['joiners','library','battle','sources']:['redeem','gallery','forms','bear'];
-  $('mobile-dock').innerHTML=dockIds.map(id=>{const m=modules.find(x=>x.id===id);return `<button data-nav="${id}" aria-pressed="false"><span aria-hidden="true">${m.icon}</span>${id==='gallery'?'ギャラリー':m.label}${id==='redeem'?'<span class="nav-alert" data-redeem-alert hidden>0</span>':''}</button>`;}).join('')+'<button id="dock-menu"><span aria-hidden="true">☰</span>一覧</button>';
+  const dockIds=window.WOS_STANDALONE?['joiners','library','battle','sources']:['redeem','gallery','toride','forms','bear'];
+  const dockLabels={gallery:'ギャラリー',forms:'申請フォーム',bear:'熊罠'};
+  $('mobile-dock').innerHTML=dockIds.map(id=>{const m=modules.find(x=>x.id===id);return `<button data-nav="${id}" aria-pressed="false"><span aria-hidden="true">${m.icon}</span>${dockLabels[id]||m.label}${id==='redeem'?'<span class="nav-alert" data-redeem-alert hidden>0</span>':''}</button>`;}).join('')+'<button id="dock-menu"><span aria-hidden="true">☰</span>一覧</button>';
   renderRedeemAlert();
   const generations=Array.from({length:8},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');
   $('generation').innerHTML=Array.from({length:8},(_,i)=>`<option value="${i+1}">Gen ${i+1}</option>`).join('');

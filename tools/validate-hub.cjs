@@ -131,11 +131,13 @@ test('bear admin passwords and sessions are isolated per alliance',()=>{
  assert.ok(!bear.includes('sessionStorage.setItem("adminApproved"'));
  assert.ok(members.includes('sessionStorage.getItem(`adminApproved:${allianceConfig.key}`)'));
 });
-test('gift code, gallery and forms lead navigation without changing default module',()=>{
+test('gift code, gallery, fortress desk and forms lead navigation without changing default module',()=>{
  const app=fs.readFileSync(path.join(root,'assets/app.js'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8'),css=fs.readFileSync(path.join(root,'assets/app.css'),'utf8');
- assert.ok(app.includes("const primaryNavigationIds = ['redeem', 'gallery', 'forms', 'bear', 'games', 'formation', 'svs']"));
+ assert.ok(app.includes("const primaryNavigationIds = ['redeem', 'gallery', 'toride', 'forms', 'bear', 'games', 'formation', 'svs']"));
+ assert.ok(app.includes("path:'https://toride-shinsei.shunya3624716.workers.dev/'"));
  assert.ok(app.includes('primaryNavigationIds.map(id=>modules.find(m=>m.id===id))'));
- assert.ok(app.includes("['redeem','gallery','forms','bear']"));
+ assert.ok(app.includes("['redeem','gallery','toride','forms','bear']"));
+ assert.ok(css.includes('.mobile-dock{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))'));
  assert.ok(app.includes("let state = C.normalizeState(saved, heroes), currentView = 'redeem'"));
  assert.ok(html.includes('brand-name">DeS</span><span class="brand-row"><span class="brand-mark"'));assert.ok(html.includes('brand-title">ポータル'));assert.ok(html.includes('<div class="nav-label">メニュー</div>'));assert.ok(fs.existsSync(path.join(root,'assets/pepper-portal.jpg')));
  assert.ok(!html.includes('非公式の同盟ツール集'));assert.ok(!html.includes('id="save-status"'));assert.ok(!app.includes('この端末に保存済み'));
