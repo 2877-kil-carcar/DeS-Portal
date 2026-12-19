@@ -2,7 +2,7 @@
   "name": "des-giftcode-proxy",
   "main": "automation-worker.mjs",
   "compatibility_date": "2026-10-07",
-  "workers_dev": true,
+  "workers_dev": false,
   "durable_objects": {"bindings": [{"name":"REDEEM_QUEUE","class_name":"RedeemQueue"}]},
   "migrations": [{"tag":"gift-code-queue-v1","new_sqlite_classes":["RedeemQueue"]}],
   "triggers": {"crons":["* * * * *"]},
