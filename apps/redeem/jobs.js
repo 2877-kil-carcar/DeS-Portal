@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const base='https://des-giftcode-proxy.shunya3624716.workers.dev/api/gift-code/';
+  const base='https://des-giftcode.pages.dev/api/gift-code/';
   async function request(path,body) {
     const token=await globalThis.WOS_REDEEM_CLOUD.getIdToken();
     const response=await fetch(base+path,{method:body?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(20000),

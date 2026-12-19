@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const ENDPOINT='https://des-giftcode-proxy.shunya3624716.workers.dev/',SALT='tB87#kPtkxqOS2',CHECK_CDK='ZZCHECKONLY0';
+  const ENDPOINT='https://des-giftcode.pages.dev/',SALT='tB87#kPtkxqOS2',CHECK_CDK='ZZCHECKONLY0';
   const {md5,signed,interpret}=globalThis.WOS_REDEEM_PROTOCOL;
   async function call(fid,kid,cdk){
     if(!/^\d+$/.test(String(fid))||!/^\d+$/.test(String(kid))||!cdk||String(cdk).length>256)throw Error('ID・王国・交換コードを確認してください。');

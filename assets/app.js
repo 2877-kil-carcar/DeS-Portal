@@ -39,7 +39,7 @@
     { id: 'svs', label:'2856SvS補助ツール', icon:'⚑', path:'./apps/svs/index.html?v=3.45', title:'2856SvS補助ツール', eyebrow:'SVS OPERATIONS', subtitle:'参加管理・集結設定・振り分け・カウントアップ' },
     { id: 'toride', label:'砦/要塞申請', icon:'♜', path:'https://toride-shinsei.pages.dev/', title:'砦・要塞申請', eyebrow:'FORTRESS DESK', subtitle:'各同盟の申請・保有・報酬' },
     { id: 'forms', label:'申請フォーム一覧', icon:'▧', path:'./apps/forms/index.html?v=4.28', title:'申請フォーム一覧', eyebrow:'APPLICATION DESK', subtitle:'各種申請・スプレッドシート・端末メモ' },
-    { id: 'redeem', label:'ギフトコード', icon:'◇', path:'./apps/redeem/index.html?v=4.15', title:'ギフトコード', eyebrow:'GIFT CODE REDEMPTION', subtitle:'登録と履歴を共有・まとめて交換' },
+    { id: 'redeem', label:'ギフトコード', icon:'◇', path:'./apps/redeem/index.html?v=4.31', title:'ギフトコード', eyebrow:'GIFT CODE REDEMPTION', subtitle:'登録と履歴を共有・まとめて交換' },
     { id: 'notes', label:'かるろすのメモ帳', icon:'▤', eyebrow:'KARUROSU NOTES', title:'かるろすのメモ帳', subtitle:'戦闘の仕組みとイベント攻略をまとめて確認。' },
     { id: 'karuro', label:'禁断のかるろ', icon:'✦', path:'./apps/karuro/index.html?v=4.18', title:'禁断のかるろ', eyebrow:'HALLOWEEN WITCH', subtitle:'' }
   ].filter(m => !window.WOS_STANDALONE || !m.path);

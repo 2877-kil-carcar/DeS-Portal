@@ -33,7 +33,7 @@ Node.jsは閲覧には不要です。Pythonがある場合のローカル確認�
 
 ## Cloudflare交換中継（v3.8）
 
-ブラウザからCentury Games公式交換APIへの直接POSTは送信元検査でHTTP 403になるため、固定宛先だけを許可するCloudflare Workerを追加しました。ポータルは `des-giftcode-proxy.shunya3624716.workers.dev` に署名済みフォームを送り、Workerが公式サイトの送信元情報を付けて公式APIへ転送します。Workerはポータル本番URLと指定ローカル開発URLだけをCORSで許可し、入力形式を検査します。中継コードは `cloudflare-worker/worker.js`、オフライン検査は `node tools/test-redeem-worker.mjs` です。
+ブラウザからCentury Games公式交換APIへの直接POSTは送信元検査でHTTP 403になるため、固定宛先だけを許可するCloudflare Workerを追加しました。ポータルは `des-giftcode.pages.dev`（v4.31から。Cloudflare PagesがWorker `des-giftcode-proxy` へそのまま渡す。Workerの元のURLは止めた）に署名済みフォームを送り、Workerが公式サイトの送信元情報を付けて公式APIへ転送します。Workerはポータル本番URLと指定ローカル開発URLだけをCORSで許可し、入力形式を検査します。中継コードは `cloudflare-worker/worker.js`、オフライン検査は `node tools/test-redeem-worker.mjs` です。
 
 APIキーや利用者ログインは不要です。プレイヤーID、王国、交換コード、時刻、署名は交換処理のためCloudflare WorkerとCentury Gamesへ送信されます。Workerコードでは保存・ログ出力を行いませんが、Cloudflareおよび送信先側の基盤ログまでは本リポジトリから保証できません。
 
