@@ -37,7 +37,7 @@
     { id: 'games', label:'ミニゲーム', icon:'♠', path:'./apps/games/index.html?v=3.73', title:'ミニゲーム', eyebrow:'PLAY TOGETHER', subtitle:'みんなで楽しむオンラインゲーム' },
     { id: 'formation', label:'編成ツール', icon:'◫', path:'https://wos.henseiradar.com/', title:'編成ツール', eyebrow:'FORMATION RADAR', subtitle:'英雄・兵士の編成を確認' },
     { id: 'svs', label:'2856SvS補助ツール', icon:'⚑', path:'./apps/svs/index.html?v=3.45', title:'2856SvS補助ツール', eyebrow:'SVS OPERATIONS', subtitle:'参加管理・集結設定・振り分け・カウントアップ' },
-    { id: 'forms', label:'申請フォーム一覧', icon:'▧', path:'./apps/forms/index.html?v=3.27', title:'申請フォーム一覧', eyebrow:'APPLICATION DESK', subtitle:'各種申請・スプレッドシート・端末メモ' },
+    { id: 'forms', label:'申請フォーム一覧', icon:'▧', path:'./apps/forms/index.html?v=4.28', title:'申請フォーム一覧', eyebrow:'APPLICATION DESK', subtitle:'各種申請・スプレッドシート・端末メモ' },
     { id: 'redeem', label:'ギフトコード', icon:'◇', path:'./apps/redeem/index.html?v=4.15', title:'ギフトコード', eyebrow:'GIFT CODE REDEMPTION', subtitle:'登録と履歴を共有・まとめて交換' },
     { id: 'notes', label:'かるろすのメモ帳', icon:'▤', eyebrow:'KARUROSU NOTES', title:'かるろすのメモ帳', subtitle:'戦闘の仕組みとイベント攻略をまとめて確認。' },
     { id: 'karuro', label:'禁断のかるろ', icon:'✦', path:'./apps/karuro/index.html?v=4.18', title:'禁断のかるろ', eyebrow:'HALLOWEEN WITCH', subtitle:'' }
