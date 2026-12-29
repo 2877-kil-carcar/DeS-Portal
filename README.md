@@ -375,6 +375,18 @@ HTML/CSS/JSを配信する構成なのでGitHub Pagesへ配置可能です。[Gi
 - ギャラリー素材・同盟情報・元ガイドの公開権限。既存の動画・画像を含むZIPです。
 - iPhone/Safariの実機確認。ミニゲームは内蔵ブラウザでスマホ相当幅／PC幅を確認済みですが、実機固有のタッチ操作は未実施です。
 
+### もふもふ冒険 2（2026-12-30、v4.33）
+
+ギャラリーのトップの「冒険 2」から入る、雪の島のオープンワールド謎解き（`apps/gallery/adventure2.html`）。1.5km四方の島を1〜4人で歩き、謎60個（1人用40・2人以上用20、12種類）を解きます。今までの「冒険」はそのまま残しています。
+
+- 謎・道具・かざりの一覧は `adventure2-list.js`。`tools/place-adventure2.mjs` が書くので、手で直しません。謎の `id` はセーブに残る番号なので、並べかえ・削除はせず、最後に足します（64個まで）。
+- ルールは `adventure2-quest.js`（描画も通信も含まない）、見た目は `adventure2-props.js`、景色と昼夜は `adventure2-scene.js`、島の形は計算ずみの `adventure2-island.bin`。
+- 場所や形を変えたら：`node tools/place-adventure2.mjs` → `node tools/build-adventure2.mjs` → `node tools/test-adventure2.mjs` と `node tools/test-adventure2-quest.mjs`（自動操縦が60個を歩いて解き、部品を運び、2台の端末でそろうかも見る）。
+- セーブは端末の中（localStorage `adventure2:saves`）に10個。自動で保存し、引き継ぎコードで別の端末へ移せます。
+- 部屋は1つ・4人まで。通信は `museum-room.js` を `setup("adventure2/room", 4)` で使います。位置は1秒に5回まで、謎は変わったときだけ送ります。
+
+未確認：本物の部屋での3〜4人の同期、謎を入れたあとのスマホ実機での重さ、謎の難しさ。
+
 ## 更新と検査
 
 ### ギフトコードメニュー（追加）

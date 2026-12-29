@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>もふもふ冒険 2 | The Fluffy Hall</title>
+<script type="importmap">{"imports":{"three":"../karuro/vendor/three.module.js","three/addons/":"../karuro/vendor/"}}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #8fa3bd; color: #fff; font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', sans-serif; -webkit-user-select: none; user-select: none; }
+  #stage { position: fixed; inset: 0; }
+  /* スマホを縦に持っているときは、画面全体を 90° 回して横向きで見せる（今の冒険と同じ） */
+  .turned #stage { inset: auto; top: 0; left: 0; width: 100vh; height: 100vw; transform-origin: top left; transform: rotate(90deg) translateY(-100%); }
+  canvas#c { display: block; width: 100%; height: 100%; touch-action: none; }
+  .ui { position: absolute; z-index: 2; }
+  [hidden] { display: none !important; }
+  .pill { background: rgba(16,26,42,0.62); border: 1px solid rgba(255,255,255,0.28); border-radius: 999px; color: #fff; font: inherit; font-size: 13px; padding: 9px 15px; text-decoration: none; cursor: pointer; }
+  .pill[aria-pressed="true"] { background: rgba(255,255,255,0.9); color: #14243a; }
+  #top { top: 12px; right: 14px; display: flex; gap: 8px; align-items: center; }
+  #fps { font-size: 12px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; margin-right: 4px; }
+  #back { top: 12px; left: 14px; }
+  #place { top: 20%; left: 50%; transform: translateX(-50%); pointer-events: none; white-space: nowrap; font-size: 26px; font-weight: 700; letter-spacing: 0.12em; text-shadow: 0 2px 12px rgba(10,20,40,0.8); opacity: 0; transition: opacity 0.9s; }
+  #place.on { opacity: 1; }
+  #stick { left: 26px; bottom: 26px; width: 120px; height: 120px; border-radius: 50%; touch-action: none; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.5); }
+  #knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.8); pointer-events: none; }
+  #jump { right: 26px; bottom: 26px; width: 82px; height: 82px; border-radius: 50%; touch-action: none; background: rgba(16,26,42,0.5); border: 1px solid rgba(255,255,255,0.5); color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
+  #act { right: 122px; bottom: 34px; width: 78px; height: 78px; border-radius: 50%; touch-action: none; background: rgba(255,140,60,0.82); border: 1px solid rgba(255,255,255,0.7); color: #fff; font: inherit; font-size: 12px; font-weight: 700; line-height: 1.3; padding: 4px; }
+  #drop { right: 26px; bottom: 118px; width: 82px; height: 44px; border-radius: 999px; touch-action: none; background: rgba(16,26,42,0.6); border: 1px solid rgba(255,255,255,0.5); color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
+  #quest { top: 58px; left: 14px; font-size: 12px; line-height: 1.6; pointer-events: none; text-shadow: 0 1px 4px #000; }
+  #quest b { font-size: 13px; }
+  #banner { top: 34%; left: 50%; transform: translateX(-50%); pointer-events: none; white-space: nowrap; font-size: 17px; font-weight: 700; padding: 8px 20px; border-radius: 999px; background: rgba(16,26,42,0.72); }
+  #roomHud { top: 14px; left: 118px; display: flex; gap: 6px; align-items: center; white-space: nowrap; font-size: 13px; background: rgba(16,26,42,0.62); border: 1px solid rgba(255,255,255,0.28); border-radius: 999px; padding: 3px 4px 3px 14px; }
+  #roomHud .pill { font-size: 11px; padding: 6px 11px; }
+  .panel { inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(8,14,26,0.6); }
+  .box { max-width: 94%; max-height: 94%; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; background: rgba(18,28,46,0.96); border: 1px solid rgba(255,255,255,0.22); border-radius: 16px; }
+  .box h2 { font-size: 16px; } .box p { font-size: 12px; line-height: 1.6; color: rgba(255,255,255,0.8); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .wide { flex-direction: row; gap: 18px; } .wide > div { display: flex; flex-direction: column; gap: 10px; }
+  #map { width: min(74vmin, 420px); height: min(74vmin, 420px); border-radius: 12px; cursor: pointer; touch-action: none; }
+  #report { white-space: pre-wrap; font-size: 12px; line-height: 1.6; font-variant-numeric: tabular-nums; }
+  .main { background: rgba(255,140,60,0.9); border-color: rgba(255,255,255,0.6); font-weight: 700; }
+  .bad { color: #ffb3a5; }
+  .box input { font: inherit; font-size: 16px; width: 100%; padding: 8px 11px; border-radius: 10px; color: #fff; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.3); -webkit-user-select: text; user-select: text; }
+  .box label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+  .box button:disabled { opacity: 0.45; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: min(94vmax, 640px); } .two > div { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+  #slots { display: grid; gap: 6px; max-height: calc(100vmin - 110px); overflow: auto; }
+  .slot { display: flex; gap: 10px; align-items: baseline; text-align: left; border-radius: 10px; padding: 7px 11px; } .slot small { opacity: 0.75; font-size: 11px; } .slot span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #code { font-size: 15px; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; }
+  #load { inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: #14233a; font-size: 15px; text-align: center; line-height: 1.9; padding: 24px; transition: opacity 0.8s; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <button class="ui pill" id="back">メニュー</button>
+  <div class="ui" id="quest" role="status"></div>
+  <div class="ui" id="banner" role="status" hidden></div>
+  <div class="ui" id="roomHud" hidden><span id="roomInfo"></span><button class="pill" id="roomCopy">コピー</button></div>
+  <div class="ui" id="top"><span id="fps"></span><button class="pill" id="openMap">地図</button><button class="pill" id="openSkin">きがえ</button><button class="pill" id="openSet">画質</button></div>
+  <div class="ui" id="place" role="status"></div>
+  <button class="ui" id="jump">ジャンプ</button>
+  <button class="ui" id="act" hidden></button>
+  <button class="ui" id="drop" hidden>おく</button>
+  <div class="ui" id="stick" aria-label="移動スティック"><div id="knob"></div></div>
+  <div class="ui panel" id="mapPanel" role="dialog" aria-label="地図" hidden><div class="box wide"><canvas id="map" width="420" height="420"></canvas>
+    <div style="max-width:190px"><h2>島の地図</h2><p>火のついた<b>たき火</b>（だいだいの丸）にさわると、そこへ飛びます。「？」は、たき火をつけた地域にある、まだ解いていない謎です（<span style="color:#d3a6ff">むらさき</span>は2人以上用）。</p><p>部品・スコップ・火を持っている間は、飛べません。</p><p id="where"></p><button class="pill" data-close>とじる</button></div></div></div>
+  <div class="ui panel" id="skinPanel" role="dialog" aria-label="きがえ" hidden><div class="box"><h2>きがえる</h2><div class="row" id="skins"></div><button class="pill" data-close>とじる</button></div></div>
+  <div class="ui panel" id="setPanel" role="dialog" aria-label="画質" hidden><div class="box" style="width:430px">
+    <h2>画質と重さ</h2><div class="row" id="levels"></div>
+    <p>1つずつ切りかえて、右上の数字（1秒間のコマ数）のちがいを見られます。</p><div class="row" id="toggles"></div>
+    <div class="row"><button class="pill" id="measure">重さを測る（約45秒）</button><button class="pill" data-close>とじる</button></div></div></div>
+  <div class="ui panel" id="reportPanel" role="dialog" aria-label="測った結果" hidden><div class="box"><h2>測った結果</h2><div id="report"></div><p>この画面を写真にとって送ってください。</p><button class="pill" data-close>とじる</button></div></div>
+  <div class="ui panel" id="titlePanel" role="dialog" aria-label="はじめの画面" hidden><div class="box two">
+    <div><h2>もふもふ冒険 2</h2><p>雪の島を歩いて、謎を解きます。1人でも、4人まで一緒でも遊べます。</p><label>なまえ<input id="who" maxlength="12" autocomplete="off"></label>
+      <div class="row"><button class="pill" id="titleSkin">きがえ</button><a class="pill" href="index.html?v=4.33">ギャラリーへ</a><button class="pill" id="resume" hidden>つづける</button></div></div>
+    <div><button class="pill main" id="solo">ひとりで遊ぶ</button><button class="pill main" id="create">部屋を作る</button>
+      <label>部屋のコード（6文字）<input id="roomCode" maxlength="6" autocomplete="off" autocapitalize="characters"></label><button class="pill" id="join">コードで入る</button><p id="titleMsg" role="status"></p></div></div></div>
+  <div class="ui panel" id="slotPanel" role="dialog" aria-label="セーブを選ぶ" hidden><div class="box two">
+    <div><h2 id="slotHead"></h2><div id="slots"></div></div>
+    <div><h2 id="slotName"></h2><p id="slotInfo"></p><label id="nameBox">セーブの名前<input id="saveName" maxlength="12" autocomplete="off"></label><label id="codeBox">引き継ぎコード（ある人だけ）<input id="codeIn" maxlength="24" autocomplete="off" autocapitalize="characters"></label>
+      <button class="pill main" id="slotGo"></button><button class="pill" id="slotNone">記録しないで入る</button>
+      <div class="row" id="slotMore"><button class="pill" id="slotRename">名前を変える</button><button class="pill" id="slotCode">引き継ぎコード</button><button class="pill" id="slotErase">消す</button></div>
+      <p id="code"></p><p id="slotMsg" class="bad" role="status"></p><button class="pill" id="slotBack">もどる</button></div></div></div>
+  <div class="ui" id="load" role="status">島を作っています…</div>
+</div>
+<script src="../bridge.js"></script>
+<script type="module">
+/* もふもふ冒険 2：1.5km 四方の雪の島を歩く。島の形と歩き方は adventure2-world.js、景色は adventure2-scene.js、キャラは adventure2-figure.js。
+   謎のルールは adventure2-quest.js、その見た目は adventure2-props.js、セーブは adventure2-save.js。通信は美術館・今の冒険と同じ museum-room.js（部屋の場所だけ変える） */
+import * as THREE from 'three';
+import { openIsland, makePlayer, REGIONS, FIRES, nightAt, HALF, SIZE, N, CELL } from './adventure2-world.js?v=4.33';
+import { makeScenery, lit } from './adventure2-scene.js?v=4.33';
+import { makeBody } from './adventure2-figure.js?v=4.33';
+import { makeQuest, PUZZLES, ITEM } from './adventure2-quest.js?v=4.33';
+import { makeProps } from './adventure2-props.js?v=4.33';
+import * as saves from './adventure2-save.js?v=4.33';
+
+const ISLAND = './adventure2-island.bin?v=4.33';
+const $ = id => document.getElementById(id), say = t => { $('load').textContent = t; }, laps = [], rest = t => { laps.push([t, performance.now()]); say(t + '…'); return new Promise(ok => setTimeout(ok, 30)); };
+const fail = e => { console.error(e); $('load').hidden = false; $('load').style.opacity = 1; say('この端末では 3D 表示を開始できませんでした。（' + (e?.message || e) + '）'); };
+start().catch(fail);
+
+async function start() {
+  const t0 = performance.now(), renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
+  $('c').addEventListener('webglcontextlost', () => fail(new Error('メモリが足りなくなりました。読みこみ直してください')));
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.2, 3200), stage = $('stage'), root = document.documentElement, portraitPhone = matchMedia('(orientation: portrait) and (pointer: coarse)'), touch = matchMedia('(pointer: coarse)').matches;
+  const turned = () => root.classList.contains('turned'), resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  const applyTurn = () => { root.classList.toggle('turned', portraitPhone.matches); resize(); };
+  portraitPhone.addEventListener('change', applyTurn); addEventListener('resize', resize); applyTurn();
+  await rest('島を読みこんでいます'); const file = await fetch(ISLAND); if (!file.ok) throw new Error('島のファイルを読みこめません');
+  const world = openIsland(await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), view = await makeScenery(renderer, world, rest), me = makePlayer(world), props = makeProps(view, world);
+
+  // ── キャラ ──
+  // キャラの色は、今の冒険と同じに見えるように、仕上げの色味で濃くなる分を先に引いておく
+  const own = m => lit(m, { name: 'hero', rough: '{ vec3 h=diffuseColor.rgb; float hi=max(h.r,max(h.g,h.b)),vivid=(hi-min(h.r,min(h.g,h.b)))/max(hi,.02); diffuseColor.rgb=mix(vec3(dot(h,vec3(.2126,.7152,.0722))),h,1.-.30*vivid)*mix(vec3(1.),vec3(1.45,1.15,.88),vivid*step(h.r,h.b)); }\n#include <roughnessmap_fragment>' });
+  const std = (color, roughness = 0.9) => own(new THREE.MeshStandardMaterial({ color, roughness }));
+  const body = makeBody({ scene: view.scene, std, floorAt: (x, z) => world.heightAt(x, z) }), hero = body.makeFigure();
+  // スキンの材質にも、山の影と木かげを効かせる（かるろの頭のように、あとから読みこまれる物があるので、ときどき見直す）
+  const adopt = (fig = hero) => fig.g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material.isMeshStandardMaterial && !o.material.userData.lit) { own(o.material); o.material.needsUpdate = true; } } });
+  const wear = k => { body.dress(hero, k); adopt(); [...$('skins').children].forEach((b, i) => b.setAttribute('aria-pressed', i === hero.skin)); try { localStorage.setItem('adventure:skin', k); } catch (_) {} };   // 今の冒険で選んだスキンを引きつぐ
+  body.SKINS.forEach((s, k) => { const b = document.createElement('button'); b.className = 'pill'; b.textContent = s.name; b.onclick = () => wear(k); $('skins').append(b); });
+  let saved = 0; try { saved = +localStorage.getItem('adventure:skin') || 0; } catch (_) {} wear(saved);
+  const under = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1a2740, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); under.renderOrder = 2; view.scene.add(under);
+
+  // ── 操作（今の冒険と同じ）──
+  const keys = {}, stickV = { x: 0, y: 0 }, busy = () => [...document.querySelectorAll('.panel')].some(p => !p.hidden);
+  let yaw = Math.PI - 0.35, pitch = 0.16, dragId = null, lastX = 0, lastY = 0;
+  addEventListener('keydown', e => { if (e.target.closest?.('input')) return; keys[e.code] = true; if (e.code === 'KeyE' && !e.repeat) act(); if (e.code === 'KeyQ' && !e.repeat) letGo(); if (e.code === 'Space' && !e.repeat) { e.preventDefault(); if (!busy()) me.jump(); } });
+  addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  const canvas = $('c'), acrossOf = e => turned() ? e.clientY : e.clientX, downOf = e => turned() ? -e.clientX : e.clientY;
+  canvas.addEventListener('pointerdown', e => { dragId = e.pointerId; lastX = acrossOf(e); lastY = downOf(e); canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => { if (e.pointerId !== dragId) return; yaw -= (acrossOf(e) - lastX) * 0.006; pitch = Math.min(1.3, Math.max(-0.7, pitch + (downOf(e) - lastY) * 0.004)); lastX = acrossOf(e); lastY = downOf(e); });
+  for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => { if (e.pointerId === dragId) dragId = null; });
+  const stick = $('stick'), knob = $('knob'), endStick = () => { stickV.x = stickV.y = 0; knob.style.transform = ''; };
+  const setStick = e => { const r = stick.getBoundingClientRect(), sx = e.clientX - (r.left + r.width / 2), sy = e.clientY - (r.top + r.height / 2); let x = (turned() ? sy : sx) / 45, y = (turned() ? -sx : sy) / 45; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stickV.x = x; stickV.y = -y; knob.style.transform = `translate(${x * 35}px, ${y * 35}px)`; };
+  stick.addEventListener('pointerdown', e => { stick.setPointerCapture(e.pointerId); setStick(e); }); stick.addEventListener('pointermove', e => { if (stick.hasPointerCapture(e.pointerId)) setStick(e); });
+  stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);
+  $('jump').addEventListener('pointerdown', e => { e.preventDefault(); if (!busy()) me.jump(); });
+  $('act').addEventListener('pointerdown', e => { e.preventDefault(); act(); }); $('drop').addEventListener('pointerdown', e => { e.preventDefault(); letGo(); });
+  document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => { b.closest('.panel').hidden = true; }; });
+  for (const [b, p] of [['openMap', 'mapPanel'], ['openSkin', 'skinPanel'], ['openSet', 'setPanel']]) $(b).onclick = () => { $(p).hidden = false; if (p === 'mapPanel') drawMap(); };
+
+  // ── 画質：3 段階と、効果ごとの切りかえ。遅ければ自動で 1 段ずつ下げる（自分で選んだら、自動では変えない）──
+  const LEVELS = [['低', { pr: 1, shadow: 0, bloom: false, snow: 300, trees: 32, grass: 14 }], ['中', { pr: 1.5, shadow: 1024, bloom: false, snow: 800, trees: 50, grass: 24 }], ['高', { pr: 2, shadow: 2048, bloom: true, snow: 1600, trees: 70, grass: 32 }]];
+  const TOGGLES = [['くっきり', 'pr', 1, 2], ['影', 'shadow', 0, 1024], ['光のにじみ', 'bloom', false, true], ['ふる雪', 'snow', 0, 1000], ['木をくわしく', 'trees', 18, 70], ['草', 'grass', 0, 28]];
+  let level = -1, auto = true;
+  const now = { pr: 0 }, showSet = () => { [...$('levels').children].forEach((b, i) => b.setAttribute('aria-pressed', b.dataset.auto ? auto : !auto && i === level)); [...$('toggles').children].forEach((b, i) => { const [, k, lo] = TOGGLES[i]; b.setAttribute('aria-pressed', now[k] > lo); }); };
+  const apply = o => { Object.assign(now, o); const { pr, ...q } = now; if (renderer.getPixelRatio() !== Math.min(devicePixelRatio, pr)) { renderer.setPixelRatio(Math.min(devicePixelRatio, pr)); resize(); } view.set(q); showSet(); };
+  const setLevel = i => { level = i; apply(LEVELS[i][1]); };
+  LEVELS.forEach(([t], i) => { const b = document.createElement('button'); b.className = 'pill'; b.textContent = t; b.onclick = () => { auto = false; setLevel(i); }; $('levels').append(b); });
+  { const b = document.createElement('button'); b.className = 'pill'; b.textContent = '自動'; b.dataset.auto = 1; b.onclick = () => { auto = true; setLevel(touch ? 1 : 2); }; $('levels').append(b); }
+  for (const [t, k, lo, hi] of TOGGLES) { const b = document.createElement('button'); b.className = 'pill'; b.textContent = t; b.onclick = () => { auto = false; level = -1; apply({ [k]: now[k] > lo ? lo : hi }); }; $('toggles').append(b); }
+  setLevel(touch ? 1 : 2);
+
+  // ── 地図：高さで色をつけ、山の影を重ねる。北を上にするので、x は左右を入れかえる ──
+  const mapC = $('map'), g2 = mapC.getContext('2d'), MW = mapC.width, base = g2.createImageData(MW, MW);
+  for (let v = 0; v < MW; v++) for (let u = 0; u < MW; u++) {
+    const i = Math.round((1 - u / (MW - 1)) * (N - 1)), k = Math.round((1 - v / (MW - 1)) * (N - 1)), n = k * N + i, h = world.H[n], s = 0.55 + 0.45 * world.map[n * 4] / 255, b = world.map[n * 4 + 2] / 255;
+    const c = h < 0 ? [38 + h * 1.5, 74 + h * 2, 104 + h * 2] : world.map[n * 4 + 1] ? [128, 178, 200] : h < 2.5 ? [160, 146, 126] : [205 + h * 0.2, 214 + h * 0.18, 228 + h * 0.12].map(q => q * s * (0.45 + 0.55 * b)); const o = (v * MW + u) * 4; base.data[o] = c[0]; base.data[o + 1] = c[1]; base.data[o + 2] = c[2]; base.data[o + 3] = 255;
+  }
+  const toMap = (x, z) => [(0.5 - x / SIZE) * MW, (0.5 - z / SIZE) * MW];
+  function drawMap() {
+    g2.putImageData(base, 0, 0); g2.font = '600 13px sans-serif'; g2.textAlign = 'center'; g2.lineWidth = 3;
+    const mark = (p, text, color, dy = 5) => { const [u, v] = toMap(p.x, p.z); g2.strokeStyle = 'rgba(12,22,40,0.85)'; g2.fillStyle = color; g2.strokeText(text, u, v + dy); g2.fillText(text, u, v + dy); };
+    FIRES.forEach((f, i) => { const on = quest.flags.has('f' + i), [u, v] = toMap(f.x, f.z); g2.beginPath(); g2.arc(u, v, on ? 6 : 3, 0, 7); g2.fillStyle = on ? '#ff9a3c' : 'rgba(20,34,58,0.75)'; g2.fill(); if (on) { g2.strokeStyle = '#fff'; g2.lineWidth = 1.5; g2.stroke(); g2.lineWidth = 3; mark(f, REGIONS[i].name, '#fff', -11); } });
+    PUZZLES.forEach((p, i) => { const g = FIRES.reduce((a, f, k) => Math.hypot(f.x - p.x, f.z - p.z) < Math.hypot(FIRES[a].x - p.x, FIRES[a].z - p.z) ? k : a, 0); if (quest.solved(i)) mark(p, '✓', '#ffe08a'); else if (quest.flags.has('f' + g)) mark(p, '？', p.co ? '#d3a6ff' : '#ffd0b0'); });
+    for (const t of quest.items) if (quest.lies(t) && (t.to != null || save?.items?.[t.i])) mark(t, '◆', '#7fe0ff', 4);
+    for (const r of remotes.values()) { const [u, v] = toMap(r.fig.g.position.x, r.fig.g.position.z); g2.beginPath(); g2.arc(u, v, 5, 0, 7); g2.fillStyle = r.color; g2.fill(); mark({ x: r.fig.g.position.x, z: r.fig.g.position.z }, r.name, '#fff', 18); }
+    const [u, v] = toMap(me.x, me.z); g2.save(); g2.translate(u, v); g2.rotate(-me.ry); g2.fillStyle = '#ff7a2c'; g2.strokeStyle = '#fff'; g2.lineWidth = 2; g2.beginPath(); g2.moveTo(0, -11); g2.lineTo(7, 8); g2.lineTo(-7, 8); g2.closePath(); g2.fill(); g2.stroke(); g2.restore();
+    $('where').textContent = `いま：${near().name}　謎 ${quest.count()}/${PUZZLES.length}` + (quest.items.some(t => quest.lies(t) && t.to != null) ? '　◆は、運べる部品' : '');
+  }
+  const near = () => REGIONS.reduce((a, b) => Math.hypot(a.x - me.x, a.z - me.z) < Math.hypot(b.x - me.x, b.z - me.z) ? a : b);
+  let far = true, camY = me.y, camD = 5, place = null, placeT = 0;
+  const go = (x, z) => { me.warp(x, z); camY = me.y; far = true; };
+  mapC.addEventListener('click', e => { const u = e.offsetX / mapC.clientWidth, v = e.offsetY / mapC.clientHeight, x = (0.5 - u) * SIZE, z = (0.5 - v) * SIZE, f = FIRES.findIndex((p, i) => quest.flags.has('f' + i) && Math.hypot(p.x - x, p.z - z) < 45); if (f < 0) return; if (quest.load || quest.torch > 0 || (quest.hold >= 0 && quest.items[quest.hold].kind !== 'lantern')) { $('where').textContent = '物を運んでいる間は、飛べません。歩いて運ぶか、いちど置いてください'; return; } go(FIRES[f].x + 1.5, FIRES[f].z - 3); $('mapPanel').hidden = true; });
+
+  // ── 重さを測る：7 つの場所を順にまわり、歩きながらぐるっと見わたす（場所ごとに、初めの 1 秒は数えない）──
+  let bench = null; const SPOT = 6.3;
+  $('measure').onclick = () => { auto = false; showSet(); $('setPanel').hidden = true; bench = { i: -1, t: SPOT, all: [], rows: [] }; };
+  const stats = a => { const s = [...a].sort((x, y) => x - y), sum = a.reduce((x, y) => x + y, 0); return { fps: a.length / sum, low: 1 / s[Math.floor(s.length * 0.99)] }; };
+  function endBench() {
+    const a = stats(bench.all), q = Object.entries(now).map(([k, v]) => `${{ pr: 'くっきり', shadow: '影', bloom: 'にじみ', snow: '雪', trees: '木', grass: '草' }[k]} ${v === true ? 'あり' : v === false ? 'なし' : v}`).join('・');
+    $('report').textContent = `全体：平均 ${a.fps.toFixed(0)} コマ／重いとき ${a.low.toFixed(0)} コマ\n` + bench.rows.join('\n') + `\n\n画質：${level < 0 ? '自分で調整' : LEVELS[level][0]}（${q}）\n画面 ${renderer.domElement.width}×${renderer.domElement.height}\n始まるまで ${(made / 1000).toFixed(1)} 秒（${laps.slice(0, -1).map(([t, a], i) => `${t.slice(0, 2)} ${((laps[i + 1][1] - a) / 1000).toFixed(1)}`).join('・')}）`;
+    bench = null; $('reportPanel').hidden = false; go(FIRES[quest.last].x + 1.5, FIRES[quest.last].z - 3);
+  }
+
+  // ── 謎とセーブ ──
+  let quest = null, save = null, slot = -1, poke = 0, dawn = Date.now(), bannerT = 0, chip = '';
+  const clockMs = () => (room ? roomApi.serverNow() : Date.now()) - dawn + (window.__adv2?.shift || 0);   // 遊びはじめ（部屋では、部屋ができたとき）からの時間。昼と夜を決める
+  const banner = (t, sec = 2.4) => { $('banner').textContent = t; $('banner').hidden = false; bannerT = sec; };
+  // 遊びはじめる。base：島の進み（部屋では、作った人の進み）／i・own：記録するセーブの番号と中身（-1 なら記録しない）
+  function begin(base, i, own) {
+    quest = makeQuest(world, base, { flag: k => put(k, {}), state: (n, v) => put('p' + n, { v }), ball: (n, k, d) => put(`b${n}_${k}`, d), item: (n, at) => put('i' + n, { at }) }); slot = i; save = own; dawn = base.t0 || Date.now();
+    const f = FIRES[quest.last]; go(f.x + 1.5, f.z - 3); yaw = Math.PI - 0.35; props.reset(); pitch = 0.16; for (const id of ['titlePanel', 'slotPanel']) $(id).hidden = true; place = null;
+  }
+  function record() {
+    if (slot < 0) return; if (saves.keep(slot, save)) return;
+    slot = -1; banner('セーブできません。ほかの画面で消されたか、保存の空きがありません', 6);
+  }
+  function news() {                                                                   // 謎で起きたことを、知らせとセーブにする
+    let dirty = false;
+    const SAY = { torch: () => `火をもらった。${Math.round(quest.full)}秒で消える`, out: () => '火が消えた', good: p => `石が光った　${p.v[1]}/${p.len}`, bad: () => 'ちがう石だ。合図が変わった', remake: () => '雪玉を作りなおした', next: p => `いい調子！　${p.v[0]}/${p.rounds.length}　次の歌が始まる`, miss: () => 'ちがう石だ。もう一度、歌をきこう', again: () => '床の光が消えた。初めから', fake: () => '空っぽだ。にせの足あとだった', empty: () => '何も出てこない', heavy: () => '重すぎる。どれかをおろそう', back: () => '石は元の場所へ戻った', noshovel: () => '素手では掘れない。スコップがいる', take: t => `${t.name}を持った` + (t.to != null ? `。どこかの「${t.name}」のくぼみに合いそうだ` : ''), put: t => `${t.name}を置いた`, bell: () => 'ゴーン……', lamp: () => '' };
+    for (const { key, mine, p } of quest.events) {
+      const n = +key.slice(1);
+      if (/^s\d/.test(key)) { const gift = quest.items.find(t => t.from === n && !quest.flags.has('k' + t.to)); banner(`謎「${PUZZLES[n].name}」が解けた！` + (gift ? `　${gift.name}が出てきた` : '') + (quest.count() === PUZZLES.length ? '　全部の謎を解いた！' : ''), 5); save?.solved.push(n); dirty = true; }
+      else if (/^f\d/.test(key)) { banner(mine ? 'たき火に火がついた。次はここから始められます' : `仲間が「${REGIONS[n].name}」のたき火に火をつけた`, 3.5); save?.fires.push(n); dirty = true; }
+      else if (/^k\d/.test(key)) { banner(`「${PUZZLES[n].name}」が動きだした！`, 3.5); save?.placed.push(n); dirty = true; }
+      else if (key === 'rest') { if (save) { save.last = quest.last; save.fires.push(quest.last); } dirty = true; }
+      else if (/^l\d/.test(key)) banner('火皿に火がついた');
+      else { const t = SAY[key]?.(p); if (t) banner(t, 3); if (key === 'put' && save && !(room && !room.host)) { save.items[p.i] = [p.x, p.z].map(v => Math.round(v * 10) / 10); dirty = true; } }
+    }
+    quest.events.length = 0; if (dirty && save) record();
+  }
+  function act() { if (busy() || !quest) return; const a = quest.aim(me); if (a) { a.run(); poke = 0.45; } }
+  function letGo() { if (!quest) return; if (quest.hold >= 0) quest.putDown(me); else if (quest.load) quest.load = null; }
+
+  // ── 4 人の部屋：しるし（たき火・火皿・解けた謎）・雪玉・石の輪を items に、位置を players に書く ──
+  const COLORS = ['#e2485a', '#3d8bff', '#3aa655', '#b65cff'], remotes = new Map(); let room = null, roomApi = null, pending = null, sendT = 0, lastSent = '';
+  const stamp = () => Date.now() + Math.random(), put = (key, d) => { if (room?.ready) { const n = stamp(); room.seen[key] = n; roomApi.putItem(key, { ...d, n }); } };
+  function nameTag(name, color) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = color; g.beginPath(); g.roundRect(4, 8, 248, 48, 24); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 128, 34, 228);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, fog: false })); tag.scale.set(1.1, 0.275, 1); tag.position.y = 1.72; tag.renderOrder = 90; return tag;
+  }
+  const drop = id => { const r = remotes.get(id); view.scene.remove(r.fig.g); r.tag.material.map.dispose(); r.tag.material.dispose(); remotes.delete(id); };
+  function onRoom(code, players, id, _fx, match, items) {
+    room ||= { code, me: id, seen: {}, ready: false }; let quiet = false;
+    if (!room.ready) {                                                                // はじめの 1 回：作った人は島の進みを書き、入った人はそれを読む
+      if (pending.create) { begin(pending.own, pending.slot, pending.own); room.ready = true; room.host = true; dawn = roomApi.serverNow(); roomApi.setMatch({ solved: pending.own.solved, fires: pending.own.fires, placed: pending.own.placed, items: pending.own.items, last: pending.own.last, t0: dawn, n: stamp() }); }
+      else if (!match) return;
+      else {
+        const num = (v, max) => Object.values(v || {}).filter(n => Number.isInteger(n) && n >= 0 && n < max);
+        begin({ solved: num(match.solved, PUZZLES.length), fires: [0, ...num(match.fires, FIRES.length)], last: num([match.last], FIRES.length)[0] ?? 0, placed: num(match.placed, PUZZLES.length), items: match.items || {}, t0: +match.t0 || roomApi.serverNow() }, pending.slot, pending.own); room.ready = quiet = true;
+        const p = Object.entries(players).find(([k, q]) => k !== id && Array.isArray(q.s))?.[1].s; if (p && world.heightAt(+p[0] || 0, +p[2] || 0) > 0.5) go(+p[0] + 1.2, +p[2] - 1.2);   // 仲間のとなりへ
+      }
+      lastSent = ''; playing = true;
+    }
+    for (const [key, d] of Object.entries(items || {})) {
+      if (!d || d.n === room.seen[key]) continue; room.seen[key] = d.n;
+      const [a, b] = key.slice(1).split('_').map(Number); if (/^(f[0-6]|l\d+_\d|[sk]\d+)$/.test(key) && (key[0] === 'f' || PUZZLES[a])) quest.raise(key, false, quiet); else if (/^p\d+$/.test(key)) quest.setState(a, d.v); else if (/^b\d+_\d$/.test(key)) quest.setBall(a, b, d); else if (/^i\d+$/.test(key)) quest.setItem(a, d.at);
+    }
+    $('roomInfo').textContent = `部屋 ${code}・${Object.keys(players).length}/4`; $('roomHud').hidden = false;
+    for (const k of [...remotes.keys()]) if (!players[k]) drop(k);
+    const order = Object.keys(players).sort();
+    for (const [k, q] of Object.entries(players)) {
+      if (k === id || !Array.isArray(q.s)) continue; const t = Array.from({ length: 10 }, (_, i) => Number.isFinite(q.s[i]) ? q.s[i] : 0); let o = remotes.get(k);
+      if (!o) { const name = saves.cleanName(q.name) || 'ななし', color = COLORS[order.indexOf(k) % 4]; o = { fig: body.makeFigure(), tag: nameTag(name, color), name, color }; o.fig.g.add(o.tag); o.fig.g.position.set(t[0], t[1], t[2]); remotes.set(k, o); adopt(o.fig); banner(`${name} が来た`); }
+      o.t = t; o.id = k; if (o.fig.skin !== t[9]) { body.dress(o.fig, t[9]); adopt(o.fig); }
+    }
+  }
+  function leftRoom(message) { for (const k of [...remotes.keys()]) drop(k); room = null; $('roomHud').hidden = true; title(message); }
+  const PREVIEW = new URLSearchParams(location.search).get('preview') === '1';
+  async function connect(create, code) {                                              // pending（使うセーブ）を決めてから呼ぶ
+    if (PREVIEW) throw Object.assign(new Error('preview'), { userMessage: 'プレビューでは接続しません。' });
+    if (!roomApi) { roomApi = await import('./museum-room.js?v=4.27'); roomApi.setup('adventure2/room', 4); }
+    const name = roomApi.cleanName($('who').value) || 'ななし'; try { localStorage.setItem('museum:name', name); } catch (_) {}
+    await roomApi.enter({ create, code, name, onRoom, onGone: () => leftRoom('部屋から出ました。通信が切れたか、部屋が作り直されました。進みは保存してあります。') });
+  }
+  addEventListener('pagehide', () => { if (room) roomApi.leave(); });
+  $('roomCopy').onclick = () => navigator.clipboard?.writeText(room.code).then(() => banner('コードをコピーした')).catch(() => banner(`コードは ${room.code}`)) ?? banner(`コードは ${room.code}`);
+
+  // ── はじめの画面と、セーブ選び（10 個）──
+  let mode = 'solo', pick = -1, playing = false;
+  function title(message = '') { document.querySelectorAll('.panel').forEach(p => { p.hidden = true; }); $('titlePanel').hidden = false; $('titleMsg').textContent = message; $('resume').hidden = !playing; }
+  try { $('who').value = localStorage.getItem('museum:name') || ''; } catch (_) {}
+  $('back').onclick = () => { title(); $('titleMsg').textContent = room ? 'いま部屋にいます。ほかを選ぶと、部屋から出ます。' : ''; }; $('resume').onclick = () => { $('titlePanel').hidden = true; }; $('titleSkin').onclick = () => { $('skinPanel').hidden = false; };
+  $('solo').onclick = () => openSlots('solo'); $('create').onclick = () => openSlots('create');
+  $('join').onclick = () => { if ($('roomCode').value.replace(/[^A-Za-z0-9]/g, '').length !== 6) { $('titleMsg').textContent = '部屋のコードは6文字です。'; return; } openSlots('join'); };
+  const when = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }, about = s => `謎 ${s.solved.length}/${PUZZLES.length}・たき火 ${s.fires.length}/${FIRES.length}`;
+  function openSlots(m) { mode = m; pick = -1; $('titlePanel').hidden = true; $('slotPanel').hidden = false; $('slotHead').textContent = { solo: 'どのセーブで遊ぶ？', create: 'どのセーブで部屋を作る？', join: 'どのセーブに記録する？' }[m]; showSlots(); }
+  function showSlots(msg = '') {
+    const list = saves.load(), s = list[pick], empty = pick >= 0 && !s; $('slots').replaceChildren(...list.map((v, i) => {
+      const b = document.createElement('button'), n = document.createElement('small'), t = document.createElement('span'), k = document.createElement('small'); b.className = 'pill slot'; b.setAttribute('aria-pressed', i === pick);
+      n.textContent = i + 1; t.textContent = v ? v.name : '（空き）'; k.textContent = v ? `謎 ${v.solved.length}・${when(v.at)}` : ''; b.append(n, t, k); b.onclick = () => { pick = i; $('saveName').value = v ? v.name : `冒険${i + 1}`; $('codeIn').value = ''; showSlots(); }; return b; }));
+    $('slotName').textContent = pick < 0 ? 'セーブを選んでください' : s ? s.name : `${pick + 1}番に新しく作る`;
+    $('slotInfo').textContent = pick < 0 ? (mode === 'join' ? '一緒に解いた謎が、選んだセーブにも残ります。' : '進みは自動でセーブされます。') : s ? `${about(s)}　最後：${REGIONS[s.last].name}` : 'セーブの名前を決めてください。';
+    $('nameBox').hidden = $('codeBox').hidden = !empty; $('slotGo').hidden = pick < 0; $('slotNone').hidden = mode !== 'join'; $('slotMore').hidden = !s; $('code').textContent = ''; $('slotMsg').textContent = msg; $('slotErase').textContent = '消す'; $('slotRename').textContent = '名前を変える';
+    $('slotGo').textContent = { solo: s ? 'つづきから遊ぶ' : '作って始める', create: s ? 'これで部屋を作る' : '作って部屋を開く', join: s ? 'これに記録して入る' : '作って部屋に入る' }[mode];
+  }
+  async function start2(i) {
+    let own = null;
+    if (i >= 0) {
+      own = saves.load()[i];
+      if (!own) {                                                                     // 空き：名前を決めて、先に場所をとる
+        const code = $('codeIn').value.trim(), old = code ? saves.fromCode(code) : {}; if (!old) { $('slotMsg').textContent = '引き継ぎコードが正しくありません。'; return; }
+        const name = saves.cleanName($('saveName').value); if (!name) { $('slotMsg').textContent = 'セーブの名前を入れてください。'; return; }
+        if (!saves.write(i, { ...saves.fresh(name), ...old })) { $('slotMsg').textContent = 'この端末に保存できません。プライベートブラウズや空き容量を確かめてください。'; return; } own = saves.load()[i];
+      }
+    }
+    if (room) { roomApi.leave(); for (const k of [...remotes.keys()]) drop(k); room = null; $('roomHud').hidden = true; }
+    if (mode === 'solo') { begin(own, i, own); playing = true; return; }
+    const all = [...$('slotPanel').querySelectorAll('button')]; all.forEach(b => { b.disabled = true; }); $('slotMsg').textContent = '接続しています…'; pending = { create: mode === 'create', slot: i, own };
+    try { await connect(mode === 'create', $('roomCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '')); if (!room?.ready) $('slotMsg').textContent = '部屋の準備を待っています…'; } catch (e) { console.warn(e); showSlots(e.userMessage || '接続できませんでした。通信状態を確認してください。'); }
+    $('slotPanel').querySelectorAll('button').forEach(b => { b.disabled = false; });
+  }
+  $('slotGo').onclick = () => start2(pick); $('slotNone').onclick = () => start2(-1); $('slotBack').onclick = () => title();
+  $('slotCode').onclick = () => { const c = saves.toCode(saves.load()[pick]); $('code').textContent = c; navigator.clipboard?.writeText(c).then(() => { $('slotMsg').textContent = 'コピーしました。別の端末の、空きの番号で入れてください。'; }).catch(() => {}); };
+  $('slotRename').onclick = () => { if ($('nameBox').hidden) { $('nameBox').hidden = false; $('slotRename').textContent = 'この名前にする'; $('saveName').focus(); return; } const name = saves.cleanName($('saveName').value), v = saves.load()[pick]; if (!name || !v) return; saves.write(pick, { ...v, name }); showSlots(); };
+  $('slotErase').onclick = () => { if ($('slotErase').textContent === '消す') { $('slotErase').textContent = '本当に消す'; $('slotMsg').textContent = '消すと元にもどせません。'; return; } if (slot === pick) { slot = -1; save = null; } saves.write(pick, null); showSlots(); };
+
+  const clock = new THREE.Clock(), nrm = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0); let fpsN = 0, fpsT = 0, slowT = 0, stepN = 0, tick = 0;
+  function frame() {
+    const real = clock.getDelta(), dt = Math.min(real, 0.05), time = clock.elapsedTime;
+    if (window.WOS_PANEL_ACTIVE === false) return;                                   // ポータルで他のメニューを見ている間は止める
+    let ix = stickV.x + (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), iy = stickV.y + (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+    const len = Math.hypot(ix, iy); if (len > 1) { ix /= len; iy /= len; } if (busy()) ix = iy = 0;
+    if (bench) {
+      if (bench.t >= SPOT) { if (bench.i >= 0) { const r = stats(bench.spot); bench.rows.push(`${REGIONS[bench.i].name}：平均 ${r.fps.toFixed(0)}／重いとき ${r.low.toFixed(0)}（三角形 ${(bench.tri / 1000).toFixed(0)} 千）`); } if (++bench.i >= REGIONS.length) { endBench(); } else { bench.t = 0; bench.spot = []; bench.tri = 0; go(REGIONS[bench.i].x + 9, REGIONS[bench.i].z - 9); pitch = 0.12; } }
+      if (bench) { bench.t += real; yaw += dt * 6.2832 / (SPOT - 1); ix = 0; iy = 1; if (bench.t > 1) { bench.spot.push(real); bench.all.push(real); bench.tri = Math.max(bench.tri, view.info.triangles); } }
+    }
+    for (let left = dt; left > 1e-5; left -= 1 / 30) me.step(Math.min(left, 1 / 30), -Math.sin(yaw) * iy + Math.cos(yaw) * ix, -Math.cos(yaw) * iy - Math.sin(yaw) * ix);
+
+    if (!bench) { quest.night = nightAt(clockMs()); quest.step(dt, me, [...remotes.values()].map(o => ({ x: o.t[0], z: o.t[2], load: o.t[8], first: o.id < room?.me }))); news(); }
+    view.night(bench ? 0 : quest.night);
+    hero.g.position.set(me.x, me.y, me.z); hero.g.rotation.y = me.ry; poke = Math.max(0, poke - dt);
+    // 雪玉を押す手：玉を「重い箱」として渡すと、体ごともたれかかる
+    const grip = b => { const y = world.heightAt(b.x, b.z), k = b.r * 0.7; return { x0: b.x - k, x1: b.x + k, y0: y, y1: y + b.r * 1.9, z0: b.z - k, z1: b.z + k, crate: { heavy: true } }; };
+    const doing = me.falling ? body.ACT.FALL : quest.torch > 0 || quest.push || quest.hold >= 0 || quest.load || poke > 0 ? body.ACT.REACH : 0;
+    body.pose(hero, dt, doing, time, !me.grounded, null, quest.push ? grip(quest.push.p.balls[quest.push.i]) : null);
+    const hand = fig => fig.pts[6].p, load = quest.hold >= 0 ? ITEM + quest.hold : quest.load ? quest.load.id * 16 + quest.load.i + 1 : 0, hands = [{ x: hand(hero).x, y: hand(hero).y, z: hand(hero).z, ry: me.ry, mine: true, torch: quest.torch > 0 ? quest.torch / quest.full : 0, load }];
+    for (const o of remotes.values()) {                                               // 仲間：知らされた位置へ、なめらかに寄せる
+      const g = o.fig.g, [tx, ty, tz, tr] = o.t, k = Math.hypot(tx - g.position.x, tz - g.position.z) > 8 ? 1 : 1 - Math.exp(-dt * 8); g.position.set(g.position.x + (tx - g.position.x) * k, g.position.y + (ty - g.position.y) * k, g.position.z + (tz - g.position.z) * k); g.rotation.y += Math.atan2(Math.sin(tr - g.rotation.y), Math.cos(tr - g.rotation.y)) * k;
+      const p = g.position; g.visible = Math.hypot(p.x - me.x, p.z - me.z) < 400; if (!g.visible) continue; body.pose(o.fig, dt, o.t[5], time, p.y - world.heightAt(p.x, p.z) > 0.3, null, o.t[7] > 0 && quest.list[Math.floor((o.t[7] - 1) / 4)]?.balls?.[(o.t[7] - 1) % 4] ? grip(quest.list[Math.floor((o.t[7] - 1) / 4)].balls[(o.t[7] - 1) % 4]) : null, 0);
+      hands.push({ x: hand(o.fig).x, y: hand(o.fig).y, z: hand(o.fig).z, ry: g.rotation.y, torch: o.t[6] ? 1 : 0, load: o.t[8] });
+    }
+    const aim = busy() || bench ? null : quest.aim(me); props.sync(quest, me, time, dt, hands, aim);
+    if (room?.ready && (sendT += dt) >= 0.2) {                                        // 1 秒に 5 回まで。動いたときだけ送る
+      sendT = 0; quest.flush(); const m = [...[me.x, me.y, me.z, me.ry].map(v => Math.round(v * 100) / 100), +(Math.hypot(me.hvx, me.hvz) > 0.4), doing, +(quest.torch > 0), quest.push ? quest.push.p.id * 4 + quest.push.i + 1 : 0, load, hero.skin]; if (m.join() !== lastSent) { lastSent = m.join(); roomApi.send(m); }
+    }
+    if (($('act').hidden = !aim) === false && $('act').textContent !== aim.label) $('act').textContent = aim.label; $('drop').hidden = !load || busy();
+    const here = quest.here(me), h = here?.p, done = h && quest.solved(h.id), WHY = { needs: () => `「${h.needs}」が足りない。台のくぼみが空いている`, night: () => 'いまは眠っている。夜になると動く', guard: () => 'だれかが「守り石」（むらさきの輪）に立つと動く' }, sky = quest.night < 0.05 ? '昼' : quest.night > 0.95 ? '夜' : nightAt(clockMs() + 3000) > quest.night ? '夕方' : '明け方';
+    const text = `謎 ${quest.count()}/${PUZZLES.length}・${sky}` + (h ? `|${h.name}${h.co ? '（2人以上）' : ''}　${done ? 'クリア' : here.need > 1 ? `${here.now}/${here.need}` : ''}|${done ? '' : h.why ? WHY[h.why]() : h.hint}` : '') + (quest.torch > 0 ? `|火 のこり ${Math.ceil(quest.torch)}秒` : '');
+    if (text !== chip) { chip = text; $('quest').replaceChildren(...text.split('|').filter(Boolean).map((t, i) => { const d = document.createElement(i === 1 && h ? 'b' : 'div'); d.style.display = 'block'; d.textContent = t; return d; })); }
+    if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').hidden = true;
+    if (++tick % 30 === 0) adopt();
+    const s = Math.floor(hero.walkT / Math.PI); if (s !== stepN) { stepN = s; if (me.grounded) view.print(me.x, me.z, me.ry, s % 2 ? -1 : 1); }
+    const gy = world.heightAt(me.x, me.z); under.position.set(me.x, gy + 0.02, me.z); under.quaternion.setFromUnitVectors(UP, nrm.set(...world.normalAt(me.x, me.z, 0.5))); under.scale.setScalar(Math.max(0.35, 1 - (me.y - gy) * 0.1)); under.material.opacity = me.grounded ? 0.12 : 0.32;
+
+    // カメラ：キャラの少し上を中心に回る。地面にもぐらないよう、線の途中に地面があれば手前へ寄せる
+    camY += (me.y - camY) * (1 - Math.exp(-dt * (me.grounded ? 9 : 4))); camY = Math.min(Math.max(camY, me.y - 2.4), me.y + 1.5);
+    const reach = 5.2 + 1.9 * Math.max(0, Math.sin(pitch)), ux = Math.sin(yaw) * Math.cos(pitch), uy = Math.sin(pitch), uz = Math.cos(yaw) * Math.cos(pitch), hy = camY + 1.35; let d = reach;
+    for (let k = 1; k <= 12; k++) { const r = reach * k / 12; if (hy + uy * r < world.heightAt(me.x + ux * r, me.z + uz * r) + 0.35) { d = Math.max(1.1, reach * (k - 1) / 12); break; } }
+    camD = d < camD ? camD + (d - camD) * (1 - Math.exp(-dt * 14)) : Math.min(d, camD + 4 * dt); if (far) camD = d;
+    const cx = me.x + ux * camD, cz = me.z + uz * camD; camera.position.set(cx, Math.max(hy + uy * camD, world.heightAt(cx, cz) + 0.3), cz); camera.lookAt(me.x, hy, me.z);
+    view.update(camera, me.x, me.y, me.z, time, far); far = false; view.render(camera);
+
+    const r = near(); if (r !== place && Math.hypot(r.x - me.x, r.z - me.z) < 130) { place = r; $('place').textContent = r.name; placeT = 3; } placeT -= dt; $('place').classList.toggle('on', placeT > 0);
+    fpsN++; fpsT += real;
+    if (fpsT >= 0.5) {
+      const fps = fpsN / fpsT; $('fps').textContent = `${fps.toFixed(0)} コマ／秒　画質 ${level < 0 ? '調整中' : LEVELS[level][0]}`; fpsN = fpsT = 0;
+      slowT = auto && fps < 28 && time > 4 && !document.hidden ? slowT + 0.5 : 0; if (slowT >= 3 && level > 0) { slowT = 0; setLevel(level - 1); }
+    }
+  }
+  await rest('仕上げています'); begin({ solved: [], fires: [0], last: 0, placed: [], items: {} }, -1, null); title(); frame(); laps.push(['', performance.now()]); const made = Math.round(performance.now() - t0); renderer.setAnimationLoop(frame);
+  $('load').style.opacity = 0; setTimeout(() => { $('load').hidden = true; }, 800);
+  window.__adv2 = { me, world, view, renderer, camera, hero, go, act, remotes, get quest() { return quest; }, get room() { return room; }, get slot() { return slot; }, set api(v) { roomApi = v; }, setLevel, apply, frame, made, look: (y, p) => { yaw = y; pitch = p; }, get bench() { return bench; }, set auto(v) { auto = v; } };   // 動作確認用
+}
+</script>
+</body>
+</html>
