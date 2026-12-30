@@ -7,6 +7,7 @@
 <script type="importmap">{"imports":{"three":"../karuro/vendor/three.module.js","three/addons/":"../karuro/vendor/"}}</script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { touch-action: pan-x pan-y; }   /* 拡大させない：盤の上では指 2 本で縮められず、もどれなくなる */
   html, body { height: 100%; overflow: hidden; background: #8fa3bd; color: #fff; font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', sans-serif; -webkit-user-select: none; user-select: none; }
   #stage { position: fixed; inset: 0; }
   /* スマホを縦に持っているときは、画面全体を 90° 回して横向きで見せる（今の冒険と同じ） */

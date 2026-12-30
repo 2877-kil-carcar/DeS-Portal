@@ -400,6 +400,8 @@ v4.34で、スマホの2つの不具合を直しました。(1) ギャラリー�
 
 追加検査：`node tools/test-redeem-worker.mjs`、`node tools/test-redeem-api.cjs`、`node tools/test-redeem-ui.cjs`、`node tools/test-redeem-cloud.cjs`、`python -B tools/test_redeem.py`。実コード交換を行わないオフライン検査です。
 
+スマホのダブルタップでは拡大しません（v4.37〜。`assets/app.css` と `apps/bridge.js` の `touch-action`）。指 2 本の拡大は残し、3D のゲーム（museum・adventure・adventure2）だけ両方止めています。盤の上では指 2 本で縮められず、もどれなくなるためです。
+
 `assets/app.js` の `modules` と `index.html` の領域が共通メニューです。各追加アプリは `apps/`、連携処理は `apps/bridge.js`。英雄マスターは `wos_rally_joiner_gen1-8.json`、検証記録は `research/` です。
 
 ```sh

@@ -7,6 +7,7 @@
 <script type="importmap">{"imports":{"three":"../karuro/vendor/three.module.js"}}</script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { touch-action: pan-x pan-y; }   /* 拡大させない：盤の上では指 2 本で縮められず、もどれなくなる */
   html, body { height: 100%; overflow: hidden; background: #0e0806; color: #F0E0C0; font-family: 'Zen Maru Gothic', sans-serif; }
   #stage { position: fixed; inset: 0; }
   /* スマホを縦に持っているときは、画面全体を 90° 回して横向きで見せる（中の部品は #stage を基準に並ぶ） */

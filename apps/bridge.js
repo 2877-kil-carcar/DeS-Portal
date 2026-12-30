@@ -19,6 +19,6 @@
     const anchor=event.target.closest('a[href]'); if(!anchor)return;
     try {const url=new URL(anchor.href); if(preview && url.origin===location.origin && /\.html$/.test(url.pathname)){url.searchParams.set('preview','1');anchor.href=url.href;}} catch(_){}
   },true);
-  const style=document.createElement('style');style.textContent='.wos-panel-inactive *{animation-play-state:paused!important}';document.head.append(style);
+  const style=document.createElement('style');style.textContent=':where(html){touch-action:manipulation}.wos-panel-inactive *{animation-play-state:paused!important}';document.head.append(style);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
 })();
