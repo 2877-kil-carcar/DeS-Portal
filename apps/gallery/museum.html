@@ -87,7 +87,7 @@
 <body>
 <div id="stage">
 <canvas id="c"></canvas>
-<a class="ui pill" id="back" href="index.html?v=4.27">← ギャラリーへ</a>
+<a class="ui pill" id="back" href="../games/index.html?v=4.36">← ミニゲームへ</a>
 <button class="ui pill" id="roomBtn">👥 みんなで入る</button>
 <div class="ui" id="roomHud" hidden><span id="roomInfo"></span><button class="pill small" id="matchBtn">試合開始</button><button class="pill small" id="roomCopy">コピー</button><button class="pill small" id="roomLeave">出る</button></div>
 <div class="ui" id="hp" hidden aria-label="自分のHP"><div id="hpFill"></div></div>
@@ -111,10 +111,11 @@
 <div class="ui" id="stick" aria-label="移動スティック"><div id="knob"></div></div>
 <div class="ui" id="caption"><div id="capTitle"></div><button class="pill" id="capBtn">🔍 拡大する</button></div>
 <div class="ui" id="viewer" role="dialog" aria-label="作品の拡大表示"><img id="viewImg" alt=""><div id="viewTitle"></div></div>
-<div class="ui" id="msg"><p id="msgText"></p><a class="pill" href="index.html">ギャラリーを開く</a></div>
+<div class="ui" id="msg"><p id="msgText"></p><a class="pill" href="../games/index.html?v=4.36">← ミニゲームへ</a></div>
 </div>
 
 <script src="checked-image.js?v=3.84"></script>
+<script src="gallery-items.js?v=4.36"></script>
 <script src="../bridge.js"></script>
 <script type="module">
 import * as THREE from 'three';
@@ -323,7 +324,20 @@ console.assert(PLANS.length === LEVELS && PLANS.every(p => p.length === ROWS && 
 console.assert(PLANS.slice(FLOORS).every(p => !/[89ABb]/.test(p.join('')) && p[7][2] === '.' && p[7][14] === '.'), '対戦ステージの間取りが不正');
 console.assert([0, 1].every(f => PLANS[f][6].slice(5, 12) === '.AAAAA.') && [1, 2].every(f => PLANS[f][8].slice(5, 12) === '.BBBBB.'), '階段の位置が階によってずれている');
 
-// 展示データはギャラリーページ（index.html の loadGallery）が localStorage に保存したものを使う
+// 展示データ：ギャラリーと同じ一覧を読む。読めない・6 秒待っても来ないときは、前に端末へ保存した一覧で開く（初めての端末は 20 秒まで待つ）
+const PREVIEW_ITEMS = new URLSearchParams(location.search).get('preview') === '1';
+async function loadItems() {
+  const [app, auth, store] = await Promise.all(['app', 'auth', 'firestore-lite'].map(n => import(`https://www.gstatic.com/firebasejs/10.12.0/firebase-${n}.js`)));
+  const a = app.initializeApp(firebaseConfig); await auth.signInAnonymously(auth.getAuth(a));
+  const snap = await store.getDocs(store.query(store.collection(store.getFirestore(a), COLLECTION), store.orderBy('createdAt', 'desc'), store.limit(MAX_IMAGES)));
+  if (snap.size) saveGalleryItems(snap.docs.map(d => d.data()));
+}
+if (!PREVIEW_ITEMS) {
+  fail('作品を読みこんでいます…');
+  let wait = 20000; try { if (localStorage.getItem('gallery_museum_items')) wait = 6000; } catch (_) {}
+  await Promise.race([loadItems().catch(e => console.warn(e)), new Promise(ok => setTimeout(ok, wait))]);
+  $('msg').style.display = 'none';
+}
 const httpUrl = v => { try { const u = new URL(v); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch (_) { return ''; } };
 let items = [];
 try { items = JSON.parse(localStorage.getItem('gallery_museum_items') || '[]'); } catch (_) {}
@@ -331,7 +345,7 @@ items = (Array.isArray(items) ? items : [])
   .map(i => ({ title: String(i?.title || ''), thumb: httpUrl(i?.thumb), full: httpUrl(i?.full) }))
   .filter(i => i.thumb);
 // ?preview=1 では本番の画像に触れず、同梱のサンプルを飾る（ギャラリー本体のプレビューと同じ考え方）
-if (new URLSearchParams(location.search).get('preview') === '1') {
+if (PREVIEW_ITEMS) {
   items = Array.from({ length: 24 }, (_, i) => {
     const url = new URL(`frames/f_${String(1 + i * 5).padStart(3, '0')}.jpg`, location.href).href;
     return { title: `表示確認用サンプル ${i + 1}`, thumb: url, full: url };
@@ -339,7 +353,7 @@ if (new URLSearchParams(location.search).get('preview') === '1') {
 }
 
 if (!items.length) {
-  fail('展示する作品がまだ読み込まれていません。先にギャラリーを開いてから、もう一度お入りください。');
+  fail('作品を読みこめませんでした。通信を確かめて、もう一度お入りください。');
 } else {
   try { start(); } catch (e) { console.error(e); fail('この端末では3D表示を開始できませんでした。'); }
 }
@@ -1003,6 +1017,7 @@ function start() {
   }
   $('roomBtn').addEventListener('click', () => { panel.hidden = false; roomMsg(''); try { $('roomName').value ||= localStorage.getItem('museum:name') || ''; } catch (_) {} });
   $('roomClose').addEventListener('click', () => { panel.hidden = true; });
+  if (location.hash === '#room') $('roomBtn').click();                                // ミニゲームの「もふもふ大合戦」から来たとき
   $('roomCreate').addEventListener('click', () => enterRoom(true));
   $('roomJoin').addEventListener('click', () => enterRoom(false));
   $('roomLeave').addEventListener('click', () => { roomApi.leave(); leftRoom(''); });

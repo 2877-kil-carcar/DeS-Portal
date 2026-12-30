@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>もふもふ冒険 | The Fluffy Hall</title>
+<title>もふもふ天空アスレチック | DeS ポータル</title>
 <script type="importmap">{"imports":{"three":"../karuro/vendor/three.module.js","three/addons/":"../karuro/vendor/"}}</script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -72,7 +72,7 @@
 <body>
 <div id="stage">
 <canvas id="c"></canvas>
-<a class="ui pill" id="back" href="index.html?v=4.27">← ギャラリーへ</a>
+<a class="ui pill" id="back" href="../games/index.html?v=4.36">← ミニゲームへ</a>
 <button class="ui pill" id="roomBtn">👥 みんなで冒険</button>
 <div class="ui" id="roomHud" hidden><span id="roomInfo"></span><button class="pill small" id="roomCopy">コピー</button><button class="pill small" id="roomLeave">出る</button></div>
 <button class="ui pill small" id="stageInfo" aria-label="ステージを選ぶ"></button>
@@ -103,7 +103,7 @@
 <div class="ui" id="help">移動：WASD / 左下スティック<br>視点：画面をドラッグ<br>ジャンプ：Space<br>つかむ：G を押している間（箱・段の縁・仲間）<br>軽い箱は G で持ち、もう一度 G で置く<br>段の縁をつかんだら、前へ倒すとよじ登る<br>仲間・ボールを持ったままジャンプで投げる<br>仲間の頭には乗れる（跳んでつかんでよじ登る）</div>
 <div class="ui" id="acts"><button class="act" id="actGrab">つかむ</button><button class="act" id="actJump">ジャンプ</button></div>
 <div class="ui" id="stick" aria-label="移動スティック"><div id="knob"></div></div>
-<div class="ui" id="msg"><p id="msgText"></p><a class="pill" href="index.html">ギャラリーを開く</a></div>
+<div class="ui" id="msg"><p id="msgText"></p><a class="pill" href="../games/index.html?v=4.36">← ミニゲームへ</a></div>
 </div>
 
 <script src="../bridge.js"></script>
