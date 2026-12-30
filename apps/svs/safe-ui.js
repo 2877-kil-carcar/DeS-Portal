@@ -3,6 +3,13 @@ window.SVS_PREVIEW = new URLSearchParams(location.search).get('preview') === '1'
 function htmlJsArg(value){
   return JSON.stringify(String(value)).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+// 読むだけの知らせ。押さなくても消える。失敗や確認は、見落とさないよう alert / confirm のままにする。
+let toastTimer;
+function toast(message){
+  const box=document.getElementById('toast');
+  clearTimeout(toastTimer); box.textContent=message; box.hidden=false;
+  toastTimer=setTimeout(()=>{ box.hidden=true; },2500);
+}
 async function copyText(text){
   try { if(navigator.clipboard?.writeText){ await navigator.clipboard.writeText(text); return; } } catch (_) {}
   const area=document.createElement('textarea'); area.value=text; area.readOnly=true;

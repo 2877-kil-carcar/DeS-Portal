@@ -201,7 +201,7 @@ function copyAllianceCounts(groups){
 
   copyText(text.trim())
     .then(()=>{
-      alert("コピーしました")
+      toast("コピーしました")
     })
     .catch(()=>{
       alert("コピー失敗")
@@ -238,7 +238,7 @@ function copyAllianceFcCounts(groups){
     })
 
   copyText(text.trim())
-    .then(()=>alert("コピーしました"))
+    .then(()=>toast("コピーしました"))
     .catch(()=>alert("コピー失敗"))
 }
 
@@ -268,7 +268,7 @@ function copyAllianceT11Counts(groups){
     })
 
   copyText(text.trim())
-    .then(()=>alert("コピーしました"))
+    .then(()=>toast("コピーしました"))
     .catch(()=>alert("コピー失敗"))
 }
 

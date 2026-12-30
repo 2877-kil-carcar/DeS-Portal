@@ -204,7 +204,7 @@ function copyLeader(id){
 
   copyText(text)
   .then(()=>{
-    alert("コピーしました")
+    toast("コピーしました")
   })
   .catch(()=>{
     alert("コピーに失敗しました")

@@ -74,6 +74,18 @@ async function connectedForms(){
   for(const [,code] of html.matchAll(/on(?:click|change)="([^"]+)"/g))new vm.Script(decode(code));
   assert.equal(s.alerts.length,0);
  });
+ await test('copy success shows a self-closing toast; copy failure still alerts',async()=>{
+  const s=svs(),copied=[],players={A:[{id:'a',name:'A',active:true,fc:'FC5',t11:['盾']}]};s.ctx.copyData={lead:'text'};s.ctx._countupCopyData={countup_G:'text'};
+  const all=[()=>s.ctx.copyLeader('lead'),()=>s.ctx.copyCountupGroup('G'),()=>s.ctx.copyAllianceCounts(players),()=>s.ctx.copyAllianceFcCounts(players),()=>s.ctx.copyAllianceT11Counts(players)];
+  s.ctx.navigator.clipboard={writeText:async text=>{copied.push(text);}};
+  for(const [i,copy]of all.entries()){
+   s.node('toast').hidden=true;copy();await flush();
+   assert.equal(copied.length,i+1);assert.equal(s.node('toast').hidden,false);assert.equal(s.node('toast').textContent,'コピーしました');assert.equal(s.alerts.length,0);
+   s.timers.at(-1)();assert.equal(s.node('toast').hidden,true);
+  }
+  s.ctx.navigator.clipboard=undefined;
+  for(const [i,copy]of all.entries()){copy();await flush();assert.equal(s.alerts.length,i+1);assert.equal(s.node('toast').hidden,true);}
+ });
  await test('assignment preserves priority, group and one-player-once rules',()=>{
   const s=svs();s.node('randomAssign').checked=false;
   s.ctx.setState('players',[{id:'lead',name:'主',alliance:'A',group:'G',active:true},{id:'one',name:'優先',alliance:'A',group:'G',active:true,priority:true,joinTime:'00:00',heroes:['H']},{id:'two',name:'通常',alliance:'A',group:'G',active:true,joinTime:'00:00',heroes:['H']},{id:'other',name:'別班',alliance:'A',group:'OTHER',active:true,joinTime:'00:00',heroes:['H']}]);

@@ -228,7 +228,7 @@ function copyCountupGroup(groupName){
   const text = (window._countupCopyData || {})[key] || ""
 
   copyText(text)
-    .then(()=>alert("コピーしました"))
+    .then(()=>toast("コピーしました"))
     .catch(()=>alert("コピーに失敗しました"))
 }
 
