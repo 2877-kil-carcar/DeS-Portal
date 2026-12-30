@@ -32,6 +32,7 @@
   #roomHud { top: 14px; left: 118px; display: flex; gap: 6px; align-items: center; white-space: nowrap; font-size: 13px; background: rgba(16,26,42,0.62); border: 1px solid rgba(255,255,255,0.28); border-radius: 999px; padding: 3px 4px 3px 14px; }
   #roomHud .pill { font-size: 11px; padding: 6px 11px; }
   .panel { inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(8,14,26,0.6); }
+  #skinPanel { z-index: 6; }   /* はじめの画面からも開くので、その手前に出す */
   .box { max-width: 94%; max-height: 94%; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; background: rgba(18,28,46,0.96); border: 1px solid rgba(255,255,255,0.22); border-radius: 16px; }
   .box h2 { font-size: 16px; } .box p { font-size: 12px; line-height: 1.6; color: rgba(255,255,255,0.8); }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -73,7 +74,7 @@
   <div class="ui panel" id="reportPanel" role="dialog" aria-label="測った結果" hidden><div class="box"><h2>測った結果</h2><div id="report"></div><p>この画面を写真にとって送ってください。</p><button class="pill" data-close>とじる</button></div></div>
   <div class="ui panel" id="titlePanel" role="dialog" aria-label="はじめの画面" hidden><div class="box two">
     <div><h2>もふもふ冒険 2</h2><p>雪の島を歩いて、謎を解きます。1人でも、4人まで一緒でも遊べます。</p><label>なまえ<input id="who" maxlength="12" autocomplete="off"></label>
-      <div class="row"><button class="pill" id="titleSkin">きがえ</button><a class="pill" href="index.html?v=4.33">ギャラリーへ</a><button class="pill" id="resume" hidden>つづける</button></div></div>
+      <div class="row"><button class="pill" id="titleSkin">きがえ</button><a class="pill" href="index.html?v=4.34">ギャラリーへ</a><button class="pill" id="resume" hidden>つづける</button></div></div>
     <div><button class="pill main" id="solo">ひとりで遊ぶ</button><button class="pill main" id="create">部屋を作る</button>
       <label>部屋のコード（6文字）<input id="roomCode" maxlength="6" autocomplete="off" autocapitalize="characters"></label><button class="pill" id="join">コードで入る</button><p id="titleMsg" role="status"></p></div></div></div>
   <div class="ui panel" id="slotPanel" role="dialog" aria-label="セーブを選ぶ" hidden><div class="box two">
