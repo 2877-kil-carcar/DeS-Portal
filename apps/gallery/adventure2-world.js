@@ -3,7 +3,7 @@
    向き：+z が北、+x が西（北を向いたときの左）。単位は m。
    shortcut: 地面は「場所ごとに高さ 1 つ」だけ。洞窟・橋・オーバーハングは作れない。要るときは、足場の箱（adventure-world.js）を重ねる */
 import { R, GRAV, JUMP, SPEED } from './adventure-world.js?v=4.27';
-import { LIST, DECOR } from './adventure2-list.js?v=4.33';
+import { LIST, STONES, LOGS, DECOR } from './adventure2-list.js?v=5.00';
 
 export const SIZE = 1500, CELL = 2, N = SIZE / CELL + 1, HALF = SIZE / 2;
 export const LAKE = { x: 20, z: -60, y: 9, r: 108 }, CAMP = { x: 0, z: -585 };
@@ -14,7 +14,7 @@ export const REGIONS = [
   { name: 'こおりの谷', x: -372, z: 110 }, { name: '石の輪の丘', x: 400, z: 300 }, { name: 'みはりの岬', x: -390, z: -360 },
 ];
 
-// たき火（1 つめは、はじめからついている）。謎の場所は adventure2-list.js（木や岩をよけ、地面をならすのは tools/build-adventure2.mjs）
+// たき火（1 つめは、はじめからついている）。謎の場所は adventure2-list.js（木や岩をよけ、地面をならすのは tools/build-adventure2.mjs）。段で変わる壁・玉・箱は、adventure2-quest.js がその場でぶつける
 export const FIRES = REGIONS.map((g, j) => j === 0 ? { x: CAMP.x, z: CAMP.z } : j === 5 ? { x: g.x, z: g.z } : { x: g.x, z: g.z - 5.5 });
 
 /* 昼と夜：昼 10 分 → 夕方 → 夜 5 分 → 朝。ms は、遊びはじめ（部屋では、部屋ができたとき）からの時間。0 が昼、1 が夜 */
@@ -59,8 +59,10 @@ export function openIsland(buf) {
   for (let n = 0; n < rocks.length; n += 5) if (rocks[n + 3] > 0.5) solid(rocks[n], rocks[n + 2], rocks[n + 3] * 0.82);
   for (let n = 0; n < stones.length; n += 6) solid(stones[n], stones[n + 2], stones[n + 4] * 0.62);
   const none = [], hits = (x, z) => bump.get(key(x, z)) || none;
-  for (const f of FIRES) solid(f.x, f.z, 0.8); for (const p of LIST) for (const [x, z, r] of p.solid) solid(x, z, r); for (const d of DECOR) if (d.kind !== 'plate' && d.kind !== 'prints') solid(d.x, d.z, 0.5);
-  return { H, map, snow, rock, heightAt, normalAt, iceAt, hits, trees, rocks, stones };
+  for (const f of FIRES) solid(f.x, f.z, 0.8); for (const p of [...LIST, ...STONES]) for (const [x, z, r] of p.solid) solid(x, z, r); for (const l of LOGS) solid(l.x, l.z, 0.45); for (const d of DECOR) if (d.kind !== 'plate' && d.kind !== 'prints') solid(d.x, d.z, 0.5);
+  // 謎の盤と野原の上か（草と、歩いた人の足あとを付けない）
+  const boards = [...LIST.filter(p => !p.open), ...STONES], onBoard = (x, z) => boards.some(p => near(x, z, p) < p.r);
+  return { H, map, snow, rock, heightAt, normalAt, iceAt, onBoard, hits, trees, rocks, stones };
 }
 
 /* キャラの動き：平らな所の歩きは、今の冒険と同じ速さ・同じ滑り出し。上り坂はゆっくり、下り坂は少し速い。

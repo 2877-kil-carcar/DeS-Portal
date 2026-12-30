@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { CELL, N, HALF, LAKE, CAMP, SUN, REGIONS, FIRES, hash, noise } from '../apps/gallery/adventure2-world.js';
-import { LIST, ITEMS, DECOR } from '../apps/gallery/adventure2-list.js';
+import { LIST, STONES, LOGS, ITEMS, DECOR } from '../apps/gallery/adventure2-list.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -31,9 +31,14 @@ export function shape(x, z) {
   h = mix(h, LAKE.y + 2.5, smooth(220, LAKE.r + 8, d)); return mix(h, LAKE.y, smooth(LAKE.r + 9, LAKE.r, d));   // かがみ湖：岸をならしてから、平らな氷にする
 }
 
-// 謎の皿や台の下を、まん中の高さで平らにならす（clear は [x, z, 木をよける半径, 平らにする半径]）
-const SITES = [...LIST.flatMap(p => p.clear), ...ITEMS.map(p => [p.x, p.z, 2.5]), ...DECOR.flatMap(p => (p.path || [p]).map(q => [q.x, q.z, 2.5]))].map(([x, z, r, flat]) => ({ x, z, r, flat })), PADS = SITES.filter(s => s.flat).map(s => ({ ...s, y: shape(s.x, s.z) }));
-const ground = (x, z) => { let h = shape(x, z); for (const s of PADS) { const d = near(x, z, s); if (d < s.flat + 6) h = mix(h, s.y, smooth(s.flat + 6, s.flat, d)); } return h; };
+// 謎の盤や石の下を、まん中の高さで平らにならす（clear は [x, z, 木をよける半径, 平らにする半径]）。となりの盤のならしが入りこんで段差にならないよう、近い所ほど強く混ぜる
+const SITES = [...[...LIST, ...STONES].flatMap(p => p.clear), ...LOGS.map(p => [p.x, p.z, 1.6]), ...ITEMS.map(p => [p.x, p.z, 2.5]), ...DECOR.flatMap(p => (p.path || [p]).map(q => [q.x, q.z, 2.5]))].map(([x, z, r, flat]) => ({ x, z, r, flat }));
+const PADS = SITES.filter(s => s.flat).map(s => ({ ...s, y: shape(s.x, s.z) }));
+function ground(x, z) {
+  let keep = 1, sum = 0, all = 0, inside = null, deep = 0;
+  for (const s of PADS) { const d = near(x, z, s) - s.flat; if (d >= 6) continue; if (d <= deep) { inside = s; deep = d; } const k = smooth(6, 0, d), g = k / (1 - k + 1e-9); keep *= 1 - k; sum += s.y * g; all += g; }
+  return inside ? inside.y : all ? mix(sum / all, shape(x, z), keep) : shape(x, z);
+}
 function makeIsland() {
   const H = new Float32Array(N * N), map = new Uint8Array(N * N * 4), at = i => -HALF + i * CELL;
   for (let k = 0, n = 0; k < N; k++) for (let i = 0; i < N; i++, n++) H[n] = Math.round(ground(at(i), at(k)) * 100) / 100;
@@ -62,7 +67,7 @@ function makeIsland() {
   // ── 置く物：x, y, z, 大きさ, 向き の順にならべる。 ──
   const shade = (x, z, r, dark) => {                                                 // 物の根元のまわりを、地図の上でも暗くする
     const ci = (x + HALF) / CELL, ck = (z + HALF) / CELL, q = r / CELL;
-    for (let k = Math.max(0, Math.ceil(ck - q)); k <= Math.min(N - 1, ck + q); k++) for (let i = Math.max(0, Math.ceil(ci - q)); i <= Math.min(N - 1, ci + q); i++) map[(k * N + i) * 4 + 2] *= 1 - dark * (1 - Math.hypot(i - ci, k - ck) / q);
+    for (let k = Math.max(0, Math.ceil(ck - q)); k <= Math.min(N - 1, ck + q); k++) for (let i = Math.max(0, Math.ceil(ci - q)); i <= Math.min(N - 1, ci + q); i++) map[(k * N + i) * 4 + 2] *= 1 - dark * Math.max(0, 1 - Math.hypot(i - ci, k - ck) / q);   // 四すみで 1 をこえると、255 からあふれて、雪に黒いしみが出る
   };
   const free = (x, z, r) => FIRES.every(f => near(x, z, f) > 6 + r) && near(x, z, CAMP) > 13 + r && SITES.every(s => near(x, z, s) > s.r + r) && REGIONS.every(g => near(x, z, g) > 9 + r) && near(x, z, REGIONS[5]) > 26 + r;
   const trees = [], rocks = [], stones = [];

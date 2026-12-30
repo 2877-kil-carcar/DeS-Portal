@@ -9,73 +9,105 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { touch-action: pan-x pan-y; }   /* 拡大させない：盤の上では指 2 本で縮められず、もどれなくなる */
   html, body { height: 100%; overflow: hidden; background: #8fa3bd; color: #fff; font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', sans-serif; -webkit-user-select: none; user-select: none; }
-  #stage { position: fixed; inset: 0; }
+  #stage { position: fixed; inset: 0; container-type: size; }
   /* スマホを縦に持っているときは、画面全体を 90° 回して横向きで見せる（今の冒険と同じ） */
   .turned #stage { inset: auto; top: 0; left: 0; width: 100vh; height: 100vw; transform-origin: top left; transform: rotate(90deg) translateY(-100%); }
   canvas#c { display: block; width: 100%; height: 100%; touch-action: none; }
   .ui { position: absolute; z-index: 2; }
   [hidden] { display: none !important; }
-  .pill { background: rgba(16,26,42,0.62); border: 1px solid rgba(255,255,255,0.28); border-radius: 999px; color: #fff; font: inherit; font-size: 13px; padding: 9px 15px; text-decoration: none; cursor: pointer; }
+  .pill { background: rgba(16,26,42,0.62); border: 1px solid rgba(255,255,255,0.28); border-radius: 999px; color: #fff; font: inherit; font-size: 13px; min-height: 44px; min-width: 44px; padding: 6px 15px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; }
   .pill[aria-pressed="true"] { background: rgba(255,255,255,0.9); color: #14243a; }
   #top { top: 12px; right: 14px; display: flex; gap: 8px; align-items: center; }
-  #fps { font-size: 12px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; margin-right: 4px; }
+  #fps { font-size: 13px; font-variant-numeric: tabular-nums; }
   #back { top: 12px; left: 14px; }
-  #place { top: 20%; left: 50%; transform: translateX(-50%); pointer-events: none; white-space: nowrap; font-size: 26px; font-weight: 700; letter-spacing: 0.12em; text-shadow: 0 2px 12px rgba(10,20,40,0.8); opacity: 0; transition: opacity 0.9s; }
-  #place.on { opacity: 1; }
+  #place { top: 30%; left: 50%; transform: translateX(-50%); pointer-events: none; white-space: nowrap; font-size: 26px; font-weight: 700; letter-spacing: 0.12em; text-shadow: 0 2px 12px rgba(10,20,40,0.8); opacity: 0; transition: opacity 0.9s; }
+  #place.on { opacity: 1; } #place.low { top: 80%; font-size: min(21px, 4.6vw); }
   #stick { left: 26px; bottom: 26px; width: 120px; height: 120px; border-radius: 50%; touch-action: none; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.5); }
   #knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.8); pointer-events: none; }
   #jump { right: 26px; bottom: 26px; width: 82px; height: 82px; border-radius: 50%; touch-action: none; background: rgba(16,26,42,0.5); border: 1px solid rgba(255,255,255,0.5); color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
-  #act { right: 122px; bottom: 34px; width: 78px; height: 78px; border-radius: 50%; touch-action: none; background: rgba(255,140,60,0.82); border: 1px solid rgba(255,255,255,0.7); color: #fff; font: inherit; font-size: 12px; font-weight: 700; line-height: 1.3; padding: 4px; }
+  #act { right: 122px; bottom: 34px; width: 78px; height: 78px; border-radius: 50%; touch-action: none; background: rgba(255,140,60,0.82); border: 1px solid rgba(255,255,255,0.7); color: #fff; font: inherit; font-size: 12px; font-weight: 700; line-height: 1.3; padding: 0; }
   #drop { right: 26px; bottom: 118px; width: 82px; height: 44px; border-radius: 999px; touch-action: none; background: rgba(16,26,42,0.6); border: 1px solid rgba(255,255,255,0.5); color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
-  #quest { top: 58px; left: 14px; font-size: 12px; line-height: 1.6; pointer-events: none; text-shadow: 0 1px 4px #000; }
-  #quest b { font-size: 13px; }
-  #banner { top: 34%; left: 50%; transform: translateX(-50%); pointer-events: none; white-space: nowrap; font-size: 17px; font-weight: 700; padding: 8px 20px; border-radius: 999px; background: rgba(16,26,42,0.72); }
+  #quest { top: 60px; left: 16px; font-size: 13px; line-height: 1.5; pointer-events: none; text-shadow: 0 1px 4px #000; } #quest b { font-size: 15px; padding: 2px 10px; margin-left: 6px; border-radius: 999px; background: rgba(120,40,8,0.86); }
+  #here { top: 84px; left: 14px; flex-direction: column; align-items: flex-start; border-radius: 14px; padding: 5px 13px; font-size: 14px; font-weight: 700; line-height: 1.4; text-align: left; } #here small { font-size: 12px; font-weight: 400; opacity: 0.85; } #here:disabled { cursor: default; color: #fff; }
+  #here small.need { color: #ffd0a0; opacity: 1; }
+  #wide { top: 62px; right: 14px; } #wide.new { animation: call 1.4s ease-in-out infinite; } @keyframes call { 50% { background: rgba(255,140,60,0.9); box-shadow: 0 0 16px 4px rgba(255,170,90,0.75); } }
+  .over #jump, .over #act, .over #drop, .over #stick { opacity: 0.6; } .over #openSkin, .over #openSet { display: none; }   /* 見はらしの間は、盤をかくさない */
+  /* 石板と見る石の絵：自分と、うしろの盤をかくさないよう、左へ寄せる。見はらしの間は、出さない */
+  #sheet { top: 10px; left: 156px; width: min(62vmin, 440px); height: min(62vmin, 440px); pointer-events: none; } #sheet:not([hidden]) ~ #banner { top: auto; bottom: 22px; } #sheet:not([hidden]) ~ #place, #sheet:not([hidden]) ~ #roomHud, #peep:not([hidden]) ~ #place { display: none; }
+  #peep { inset: 0; pointer-events: none; background: radial-gradient(circle at center, rgba(8,14,26,0) 42vmin, rgba(8,14,26,0.55) 46vmin, rgba(8,14,26,0.9) 52vmin); }
+  /* 知らせの文：盤をかくさないよう、いちばん上の、左右のボタンの間に出す（部屋のコードには、少しの間かぶさる） */
+  #banner { z-index: 3; top: 9px; left: calc(50% - 142px); transform: translateX(-50%); pointer-events: none; width: max-content; max-width: calc(100% - 500px); text-align: center; font-size: 16px; line-height: 1.4; font-weight: 700; padding: 8px 18px; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; border-radius: 22px; background: rgba(16,26,42,0.86); }
+  @container (max-width: 760px) { .over #act { right: 28px; bottom: 170px; } #banner { left: calc(50% - 84px); max-width: calc(100% - 384px); font-size: 14px; padding: 8px 14px; } }
+  @container (min-width: 1200px) { #banner { left: 50%; max-width: 46%; } }
   #roomHud { top: 14px; left: 118px; display: flex; gap: 6px; align-items: center; white-space: nowrap; font-size: 13px; background: rgba(16,26,42,0.62); border: 1px solid rgba(255,255,255,0.28); border-radius: 999px; padding: 3px 4px 3px 14px; }
-  #roomHud .pill { font-size: 11px; padding: 6px 11px; }
+  #roomHud .pill { font-size: 12px; padding: 6px 13px; }
   .panel { inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(8,14,26,0.6); }
   #skinPanel { z-index: 6; }   /* はじめの画面からも開くので、その手前に出す */
   .box { max-width: 94%; max-height: 94%; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; background: rgba(18,28,46,0.96); border: 1px solid rgba(255,255,255,0.22); border-radius: 16px; }
   .box h2 { font-size: 16px; } .box p { font-size: 12px; line-height: 1.6; color: rgba(255,255,255,0.8); }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .wide { flex-direction: row; gap: 18px; } .wide > div { display: flex; flex-direction: column; gap: 10px; }
-  #map { width: min(74vmin, 420px); height: min(74vmin, 420px); border-radius: 12px; cursor: pointer; touch-action: none; }
+  #map { width: min(80vmin, 440px); height: min(80vmin, 440px); border-radius: 12px; cursor: pointer; touch-action: none; }
+  #logo { width: 300px; height: 96px; align-self: center; }
+  /* 終わりの場面：ボタンも板もかくして、絵を 1 枚だけ重ねる */
+  #film { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 8; touch-action: none; } .film .ui { display: none !important; }
+  /* 地図と手帳：左に見出し、右に中身 */
+  .book { max-width: 96%; flex-direction: row; gap: 14px; align-items: flex-start; overflow: hidden; } #tabs { display: flex; flex-direction: column; gap: 6px; width: 92px; } #tabs .pill { width: 100%; padding: 6px 8px; font-size: 14px; }
+  #mapPage { display: flex; gap: 14px; } #mapPage > div { flex: 1; display: flex; flex-direction: column; gap: 9px; }
+  #mapPage, #page { width: calc(min(80vmin, 440px) + 190px); }
+  #page { height: min(80vmin, 440px); overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+  #page h3 { font-size: 15px; display: flex; align-items: center; gap: 4px; } #page h3 small { font-size: 13px; font-weight: 400; opacity: 0.8; } #page p, #card p { font-size: 13px; }
+  .glyphs { display: block; } .strip { background: rgba(255,255,255,0.08); border-radius: 8px; padding: 0 4px; }
+  .line { display: flex; gap: 12px; align-items: center; min-height: 30px; font-size: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); } .line .name { flex: 1; } .tick { color: #ffc98a; font-size: 11px; letter-spacing: 0.08em; }
+  .say { display: flex; gap: 14px; align-items: center; font-size: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 6px; } .say > span:nth-child(2) { flex: 1; } .blank { width: 170px; opacity: 0.6; border-bottom: 1px dashed rgba(255,255,255,0.5); }
+  .pics { display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; } .pic { font: inherit; font-size: 13px; color: #fff; background: none; border: 0; cursor: pointer; display: flex; flex-direction: column; gap: 4px; align-items: center; } .pic canvas { width: 168px; height: 168px; } .pic.big canvas { width: min(72vmin, 400px); height: min(72vmin, 400px); }
+  #card { flex-direction: row; gap: 18px; align-items: flex-start; } #card > div:first-child { display: flex; flex-direction: column; gap: 8px; width: min(88vmin, 400px); } #card > .pics { max-width: min(82vmin, 520px); } #card .pic:not(.big) canvas { width: 150px; height: 150px; }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .ask { display: flex; gap: 12px; align-items: center; } .ask .pill { flex: none; width: 104px; } #card .hint { flex: 1; font-size: 14px; color: #fff; }
   #report { white-space: pre-wrap; font-size: 12px; line-height: 1.6; font-variant-numeric: tabular-nums; }
   .main { background: rgba(255,140,60,0.9); border-color: rgba(255,255,255,0.6); font-weight: 700; }
   .bad { color: #ffb3a5; }
-  .box input { font: inherit; font-size: 16px; width: 100%; padding: 8px 11px; border-radius: 10px; color: #fff; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.3); -webkit-user-select: text; user-select: text; }
+  .box input { font: inherit; font-size: 16px; width: 100%; min-height: 44px; padding: 8px 11px; border-radius: 10px; color: #fff; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.3); -webkit-user-select: text; user-select: text; }
   .box label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
   .box button:disabled { opacity: 0.45; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: min(94vmax, 640px); } .two > div { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
   #slots { display: grid; gap: 6px; max-height: calc(100vmin - 110px); overflow: auto; }
-  .slot { display: flex; gap: 10px; align-items: baseline; text-align: left; border-radius: 10px; padding: 7px 11px; } .slot small { opacity: 0.75; font-size: 11px; } .slot span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #code { font-size: 15px; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; }
+  .slot { display: flex; gap: 10px; align-items: center; justify-content: flex-start; text-align: left; border-radius: 10px; padding: 7px 11px; } .slot small { opacity: 0.75; font-size: 11px; } .slot span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #slotMore { gap: 6px; } #slotMore .pill { padding: 6px 11px; } #code { font-size: 16px; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; }
   #load { inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: #14233a; font-size: 15px; text-align: center; line-height: 1.9; padding: 24px; transition: opacity 0.8s; }
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="c"></canvas>
+  <canvas id="film" role="img" aria-label="終わりの場面" hidden></canvas>
   <button class="ui pill" id="back">メニュー</button>
+  <canvas class="ui" id="sheet" width="640" height="640" hidden></canvas>
+  <div class="ui" id="peep" hidden></div>
   <div class="ui" id="quest" role="status"></div>
+  <button class="ui pill" id="here" hidden></button>
+  <button class="ui pill" id="wide" hidden>見はらし</button>
   <div class="ui" id="banner" role="status" hidden></div>
   <div class="ui" id="roomHud" hidden><span id="roomInfo"></span><button class="pill" id="roomCopy">コピー</button></div>
-  <div class="ui" id="top"><span id="fps"></span><button class="pill" id="openMap">地図</button><button class="pill" id="openSkin">きがえ</button><button class="pill" id="openSet">画質</button></div>
+  <div class="ui" id="top"><button class="pill" id="openMap">地図・手帳</button><button class="pill" id="openSkin">きがえ</button><button class="pill" id="openSet">設定</button></div>
   <div class="ui" id="place" role="status"></div>
   <button class="ui" id="jump">ジャンプ</button>
   <button class="ui" id="act" hidden></button>
   <button class="ui" id="drop" hidden>おく</button>
   <div class="ui" id="stick" aria-label="移動スティック"><div id="knob"></div></div>
-  <div class="ui panel" id="mapPanel" role="dialog" aria-label="地図" hidden><div class="box wide"><canvas id="map" width="420" height="420"></canvas>
-    <div style="max-width:190px"><h2>島の地図</h2><p>火のついた<b>たき火</b>（だいだいの丸）にさわると、そこへ飛びます。「？」は、たき火をつけた地域にある、まだ解いていない謎です（<span style="color:#d3a6ff">むらさき</span>は2人以上用）。</p><p>部品・スコップ・火を持っている間は、飛べません。</p><p id="where"></p><button class="pill" data-close>とじる</button></div></div></div>
+  <div class="ui panel" id="mapPanel" role="dialog" aria-label="地図と手帳" hidden><div class="box book"><div id="tabs"></div>
+    <div id="mapPage"><canvas id="map" width="440" height="440"></canvas><div><p id="where"></p><p>火のついた<b>たき火</b>（だいだいの丸）にさわると、そこへ飛びます。ほかの所にさわると、大きく見えます。</p><p>「？」は、そばを通った謎です（<span style="color:#d3a6ff">むらさき</span>は 2 人用）。</p><p>火や、持ち上げた石を運んでいる間は、飛べません（ランタンは、持ったまま飛べます）。</p></div></div>
+    <div id="page" hidden></div></div></div>
+  <div class="ui panel" id="cardPanel" role="dialog" aria-label="謎の札" hidden><div class="box" id="card"></div></div>
+  <div class="ui panel" id="oldPanel" role="dialog" aria-label="お知らせ" hidden><div class="box" style="width:440px"><h2>謎が新しくなりました</h2><p style="font-size:14px">解いた謎は、解いたままです。柱にさわると、新しくなった謎を、もう一度あそべます。</p><p style="font-size:14px">はじめから遊ぶなら、空きの番号で、新しく作ってください。</p><button class="pill main" data-close>わかった</button></div></div>
   <div class="ui panel" id="skinPanel" role="dialog" aria-label="きがえ" hidden><div class="box"><h2>きがえる</h2><div class="row" id="skins"></div><button class="pill" data-close>とじる</button></div></div>
-  <div class="ui panel" id="setPanel" role="dialog" aria-label="画質" hidden><div class="box" style="width:430px">
-    <h2>画質と重さ</h2><div class="row" id="levels"></div>
-    <p>1つずつ切りかえて、右上の数字（1秒間のコマ数）のちがいを見られます。</p><div class="row" id="toggles"></div>
+  <div class="ui panel" id="setPanel" role="dialog" aria-label="設定" hidden><div class="box" style="width:470px">
+    <div class="row"><h2>音</h2><button class="pill" id="sound"></button></div><div class="row"><h2>画質と重さ</h2><span id="fps"></span></div><div class="row" id="levels"></div>
+    <p>1つずつ切りかえて、上の数字（1秒間のコマ数）のちがいを見られます。</p><div class="row" id="toggles"></div>
     <div class="row"><button class="pill" id="measure">重さを測る（約45秒）</button><button class="pill" data-close>とじる</button></div></div></div>
   <div class="ui panel" id="reportPanel" role="dialog" aria-label="測った結果" hidden><div class="box"><h2>測った結果</h2><div id="report"></div><p>この画面を写真にとって送ってください。</p><button class="pill" data-close>とじる</button></div></div>
   <div class="ui panel" id="titlePanel" role="dialog" aria-label="はじめの画面" hidden><div class="box two">
-    <div><h2>もふもふと名もなき雪の島</h2><p>雪の島を歩いて、謎を解きます。1人でも、4人まで一緒でも遊べます。</p><label>なまえ<input id="who" maxlength="12" autocomplete="off"></label>
-      <div class="row"><button class="pill" id="titleSkin">きがえ</button><a class="pill" href="../games/index.html?v=4.36">ミニゲームへ</a><button class="pill" id="resume" hidden>つづける</button></div></div>
+    <div><canvas id="logo" role="img" aria-label="もふもふと名もなき雪の島"></canvas><p>雪の島を歩いて、謎を解きます。1人でも、4人まで一緒でも遊べます。</p><label>なまえ<input id="who" maxlength="12" autocomplete="off"></label>
+      <div class="row"><button class="pill" id="titleSkin">きがえ</button><a class="pill" href="../games/index.html?v=5.00">ミニゲームへ</a><button class="pill" id="resume" hidden>つづける</button></div></div>
     <div><button class="pill main" id="solo">ひとりで遊ぶ</button><button class="pill main" id="create">部屋を作る</button>
       <label>部屋のコード（6文字）<input id="roomCode" maxlength="6" autocomplete="off" autocapitalize="characters"></label><button class="pill" id="join">コードで入る</button><p id="titleMsg" role="status"></p></div></div></div>
   <div class="ui panel" id="slotPanel" role="dialog" aria-label="セーブを選ぶ" hidden><div class="box two">
@@ -89,17 +121,23 @@
 <script src="../bridge.js"></script>
 <script type="module">
 /* もふもふ冒険 2：1.5km 四方の雪の島を歩く。島の形と歩き方は adventure2-world.js、景色は adventure2-scene.js、キャラは adventure2-figure.js。
-   謎のルールは adventure2-quest.js、その見た目は adventure2-props.js、セーブは adventure2-save.js。通信は美術館・今の冒険と同じ museum-room.js（部屋の場所だけ変える） */
+   謎のルールは adventure2-quest.js、その見た目は adventure2-props.js、セーブは adventure2-save.js、手帳とヒントは adventure2-notes.js、音は adventure2-sound.js、題と終わりの絵は adventure2-ending.js。通信は美術館・今の冒険と同じ museum-room.js（部屋の場所だけ変える） */
 import * as THREE from 'three';
-import { openIsland, makePlayer, REGIONS, FIRES, nightAt, HALF, SIZE, N, CELL } from './adventure2-world.js?v=4.33';
-import { makeScenery, lit } from './adventure2-scene.js?v=4.33';
-import { makeBody } from './adventure2-figure.js?v=4.33';
-import { makeQuest, PUZZLES, ITEM } from './adventure2-quest.js?v=4.33';
-import { makeProps } from './adventure2-props.js?v=4.33';
-import * as saves from './adventure2-save.js?v=4.33';
+import { openIsland, makePlayer, REGIONS, FIRES, SUN, nightAt, CYCLE, HALF, SIZE, N, CELL } from './adventure2-world.js?v=5.00';
+import { makeScenery, lit, plain } from './adventure2-scene.js?v=5.00';
+import { makeBody } from './adventure2-figure.js?v=5.00';
+import { makeQuest, PUZZLES, ITEM } from './adventure2-quest.js?v=5.00';
+import { makeProps, LOOK } from './adventure2-props.js?v=5.00';
+import { icon } from './adventure2-parts.js?v=5.00';
+import { DECOR } from './adventure2-list.js?v=5.00';
+import { hearthOpen, curtain, voices, vigil } from './adventure2-k-grand.js?v=5.00';
+import { FILM, CUES, TUNE, drawLogo, makeEnding } from './adventure2-ending.js?v=5.00';
+import { makeNotes, makeTrack } from './adventure2-notes.js?v=5.00';
+import { makeSound } from './adventure2-sound.js?v=5.00';
+import * as saves from './adventure2-save.js?v=5.00';
 
-const ISLAND = './adventure2-island.bin?v=4.33';
-const $ = id => document.getElementById(id), say = t => { $('load').textContent = t; }, laps = [], rest = t => { laps.push([t, performance.now()]); say(t + '…'); return new Promise(ok => setTimeout(ok, 30)); };
+const ISLAND = './adventure2-island.bin?v=5.00';
+const $ = id => document.getElementById(id), say = t => { $('load').textContent = t; }, laps = [], apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), rest = t => { laps.push([t, performance.now()]); say(t + '…'); return new Promise(ok => setTimeout(ok, 30)); };
 const fail = e => { console.error(e); $('load').hidden = false; $('load').style.opacity = 1; say('この端末では 3D 表示を開始できませんでした。（' + (e?.message || e) + '）'); };
 start().catch(fail);
 
@@ -111,7 +149,7 @@ async function start() {
   const applyTurn = () => { root.classList.toggle('turned', portraitPhone.matches); resize(); };
   portraitPhone.addEventListener('change', applyTurn); addEventListener('resize', resize); applyTurn();
   await rest('島を読みこんでいます'); const file = await fetch(ISLAND); if (!file.ok) throw new Error('島のファイルを読みこめません');
-  const world = openIsland(await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), view = await makeScenery(renderer, world, rest), me = makePlayer(world), props = makeProps(view, world);
+  const world = openIsland(await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), view = await makeScenery(renderer, { ...world, iceAt: (x, z) => world.iceAt(x, z) || world.onBoard(x, z) }, rest), me = makePlayer(world), props = makeProps(view, world);
 
   // ── キャラ ──
   // キャラの色は、今の冒険と同じに見えるように、仕上げの色味で濃くなる分を先に引いておく
@@ -124,14 +162,17 @@ async function start() {
   body.SKINS.forEach((s, k) => { const b = document.createElement('button'); b.className = 'pill'; b.textContent = s.name; b.onclick = () => wear(k); $('skins').append(b); });
   let saved = 0; try { saved = +localStorage.getItem('adventure:skin') || 0; } catch (_) {} wear(saved);
   const under = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1a2740, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); under.renderOrder = 2; view.scene.add(under);
+  const here1 = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.39, 40).rotateX(-Math.PI / 2), plain({ color: new THREE.Color(1.5, 0.4, 0.06), transparent: true, depthWrite: false })); here1.renderOrder = 4; under.add(here1);   // 見はらしの時だけ、自分の足もとに出る輪（白い体が、雪や夜にまぎれない）
 
   // ── 操作（今の冒険と同じ）──
-  const keys = {}, stickV = { x: 0, y: 0 }, busy = () => [...document.querySelectorAll('.panel')].some(p => !p.hidden);
-  let yaw = Math.PI - 0.35, pitch = 0.16, dragId = null, lastX = 0, lastY = 0;
-  addEventListener('keydown', e => { if (e.target.closest?.('input')) return; keys[e.code] = true; if (e.code === 'KeyE' && !e.repeat) act(); if (e.code === 'KeyQ' && !e.repeat) letGo(); if (e.code === 'Space' && !e.repeat) { e.preventDefault(); if (!busy()) me.jump(); } });
-  addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  let film = null;                                                                    // 終わりの場面の 0 秒（quest.now と同じミリ秒）。なければ null
+  const filmSec = () => film === null ? -1 : (quest.now - film) / 1000, showing = () => filmSec() >= FILM.start;   // showing：カメラが飛んでいる（それまでは、いつもと何も変えない）
+  const keys = {}, stickV = { x: 0, y: 0 }, busy = () => showing() || [...document.querySelectorAll('.panel')].some(p => !p.hidden);
+  let yaw = Math.PI - 0.35, pitch = 0.16, turnTo = null, above = null, face = null, seat = { x: 0, z: 0, up: 0, far: 0 }, close = 0, dragId = null, lastX = 0, lastY = 0;
+  addEventListener('keydown', e => { if (e.target.closest?.('input')) return; keys[e.code] = true; if (e.code === 'KeyE' && !e.repeat) press(); if (e.code === 'KeyQ' && !e.repeat) letGo(); if (e.code === 'Space' && !e.repeat) { e.preventDefault(); if (!busy()) me.jump(); else if (showing()) act(); } });
+  addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE') held = null; }); addEventListener('blur', () => { held = null; for (const k in keys) keys[k] = false; });
   const canvas = $('c'), acrossOf = e => turned() ? e.clientY : e.clientX, downOf = e => turned() ? -e.clientX : e.clientY;
-  canvas.addEventListener('pointerdown', e => { dragId = e.pointerId; lastX = acrossOf(e); lastY = downOf(e); canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { turnTo = face = null; dragId = e.pointerId; lastX = acrossOf(e); lastY = downOf(e); canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (e.pointerId !== dragId) return; yaw -= (acrossOf(e) - lastX) * 0.006; pitch = Math.min(1.3, Math.max(-0.7, pitch + (downOf(e) - lastY) * 0.004)); lastX = acrossOf(e); lastY = downOf(e); });
   for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => { if (e.pointerId === dragId) dragId = null; });
   const stick = $('stick'), knob = $('knob'), endStick = () => { stickV.x = stickV.y = 0; knob.style.transform = ''; };
@@ -139,9 +180,20 @@ async function start() {
   stick.addEventListener('pointerdown', e => { stick.setPointerCapture(e.pointerId); setStick(e); }); stick.addEventListener('pointermove', e => { if (stick.hasPointerCapture(e.pointerId)) setStick(e); });
   stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);
   $('jump').addEventListener('pointerdown', e => { e.preventDefault(); if (!busy()) me.jump(); });
-  $('act').addEventListener('pointerdown', e => { e.preventDefault(); act(); }); $('drop').addEventListener('pointerdown', e => { e.preventDefault(); letGo(); });
+  $('act').addEventListener('pointerdown', e => { e.preventDefault(); press(); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('act').addEventListener(t, () => { held = null; }); $('drop').addEventListener('pointerdown', e => { e.preventDefault(); letGo(); });
   document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => { b.closest('.panel').hidden = true; }; });
-  for (const [b, p] of [['openMap', 'mapPanel'], ['openSkin', 'skinPanel'], ['openSet', 'setPanel']]) $(b).onclick = () => { $(p).hidden = false; if (p === 'mapPanel') drawMap(); };
+  for (const [b, p] of [['openMap', 'mapPanel'], ['openSkin', 'skinPanel'], ['openSet', 'setPanel']]) $(b).onclick = () => { $(p).hidden = false; if (p === 'mapPanel') { zoom = null; openTab(tab); } };
+  // 見はらし：真上近く・北が上。もう一度さわると、前の向きにもどる（指で見上げた時も、終わり）
+  // 1 度も使っていない人には、盤に着いた時に光らせる（床の盤は、ふつうの目線では、奥が読めない）
+  let unseen = false; try { unseen = !localStorage.getItem('adventure2:wide'); } catch (_) {}
+  $('wide').onclick = () => {
+    const front = board?.k.front?.(board, me); if (front) { face = face ? null : front; if (face) turnTo = seat = face; return; }   // front：立っている石を読む種類は、真上でなく、正面へ寄る（face 寄っている所。はなれるか、画面をなぞると、もどる）
+    unseen = false; try { localStorage.setItem('adventure2:wide', 1); } catch (_) {}
+    turnTo = above || { yaw: Math.PI, pitch: 1.22 }; above = above ? null : { yaw, pitch };
+  };
+  // 音：ブラウザーの決まりで、画面にさわった時に始める
+  const sound = makeSound(), showSound = () => { $('sound').textContent = sound.on ? 'あり' : 'なし'; $('sound').setAttribute('aria-pressed', sound.on); }; showSound();
+  $('sound').onclick = () => { sound.set(!sound.on); showSound(); setTimeout(() => sound.play('stage'), 120); }; for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, sound.wake, { capture: true });   // スマホは、指をはなした時でないと、音を始められない
 
   // ── 画質：3 段階と、効果ごとの切りかえ。遅ければ自動で 1 段ずつ下げる（自分で選んだら、自動では変えない）──
   const LEVELS = [['低', { pr: 1, shadow: 0, bloom: false, snow: 300, trees: 32, grass: 14 }], ['中', { pr: 1.5, shadow: 1024, bloom: false, snow: 800, trees: 50, grass: 24 }], ['高', { pr: 2, shadow: 2048, bloom: true, snow: 1600, trees: 70, grass: 32 }]];
@@ -161,21 +213,44 @@ async function start() {
     const i = Math.round((1 - u / (MW - 1)) * (N - 1)), k = Math.round((1 - v / (MW - 1)) * (N - 1)), n = k * N + i, h = world.H[n], s = 0.55 + 0.45 * world.map[n * 4] / 255, b = world.map[n * 4 + 2] / 255;
     const c = h < 0 ? [38 + h * 1.5, 74 + h * 2, 104 + h * 2] : world.map[n * 4 + 1] ? [128, 178, 200] : h < 2.5 ? [160, 146, 126] : [205 + h * 0.2, 214 + h * 0.18, 228 + h * 0.12].map(q => q * s * (0.45 + 0.55 * b)); const o = (v * MW + u) * 4; base.data[o] = c[0]; base.data[o + 1] = c[1]; base.data[o + 2] = c[2]; base.data[o + 3] = 255;
   }
-  const toMap = (x, z) => [(0.5 - x / SIZE) * MW, (0.5 - z / SIZE) * MW];
+  // zoom：地図の何もない所にさわると、そこを 3 倍に（謎が集まった所の印は、全体の図では重なる）。null なら全体
+  const land = document.createElement('canvas'); land.width = land.height = MW; land.getContext('2d').putImageData(base, 0, 0);
+  let zoom = null; const scale = () => zoom ? 3 : 1, eyeAt = () => zoom || { x: 0, z: 0 };
+  const toMap = (x, z) => [(0.5 - (x - eyeAt().x) * scale() / SIZE) * MW, (0.5 - (z - eyeAt().z) * scale() / SIZE) * MW];
   function drawMap() {
-    g2.putImageData(base, 0, 0); g2.font = '600 13px sans-serif'; g2.textAlign = 'center'; g2.lineWidth = 3;
-    const mark = (p, text, color, dy = 5) => { const [u, v] = toMap(p.x, p.z); g2.strokeStyle = 'rgba(12,22,40,0.85)'; g2.fillStyle = color; g2.strokeText(text, u, v + dy); g2.fillText(text, u, v + dy); };
-    FIRES.forEach((f, i) => { const on = quest.flags.has('f' + i), [u, v] = toMap(f.x, f.z); g2.beginPath(); g2.arc(u, v, on ? 6 : 3, 0, 7); g2.fillStyle = on ? '#ff9a3c' : 'rgba(20,34,58,0.75)'; g2.fill(); if (on) { g2.strokeStyle = '#fff'; g2.lineWidth = 1.5; g2.stroke(); g2.lineWidth = 3; mark(f, REGIONS[i].name, '#fff', -11); } });
-    PUZZLES.forEach((p, i) => { const g = FIRES.reduce((a, f, k) => Math.hypot(f.x - p.x, f.z - p.z) < Math.hypot(FIRES[a].x - p.x, FIRES[a].z - p.z) ? k : a, 0); if (quest.solved(i)) mark(p, '✓', '#ffe08a'); else if (quest.flags.has('f' + g)) mark(p, '？', p.co ? '#d3a6ff' : '#ffd0b0'); });
-    for (const t of quest.items) if (quest.lies(t) && (t.to != null || save?.items?.[t.i])) mark(t, '◆', '#7fe0ff', 4);
+    const z = Math.max(1, MW / (mapC.clientWidth || MW)); g2.drawImage(land, ...[eyeAt().x, eyeAt().z].map(c => (0.5 - 0.5 / scale() - c / SIZE) * MW), MW / scale(), MW / scale(), 0, 0, MW, MW); g2.font = `600 ${13 * z}px sans-serif`; g2.textAlign = 'center'; g2.lineWidth = 3 * z;   // z：画面が小さい時も、字は 13px に見える
+    const mark = (p, text, color, dy = 5) => { const [u, v] = toMap(p.x, p.z); g2.strokeStyle = 'rgba(12,22,40,0.85)'; g2.fillStyle = color; g2.strokeText(text, u, v + dy * z); g2.fillText(text, u, v + dy * z); };
+    FIRES.forEach((f, i) => { const on = quest.flags.has('f' + i), [u, v] = toMap(f.x, f.z); g2.beginPath(); g2.arc(u, v, on ? 6 : 3, 0, 7); g2.fillStyle = on ? '#ff9a3c' : 'rgba(20,34,58,0.75)'; g2.fill(); if (on) { g2.strokeStyle = '#fff'; g2.lineWidth = 1.5; g2.stroke(); g2.lineWidth = 3 * z; } });
+    PUZZLES.forEach((p, i) => { if (!p.post) return; if (quest.solved(i)) mark(p, '✓', '#ffe08a'); else if (notes.known(p)) mark(p, '？', p.co ? '#d3a6ff' : '#ffd0b0'); });
+    const found = i => save.near.includes(i); for (const t of quest.items) if (quest.lies(t) && (t.to != null ? found(t.to) : save.items[t.i])) mark(t, '◆', '#7fe0ff', 4);   // 部品は、はめる台を見つけたあとだけ
+    if (quest.flags.has('w4')) for (const p of PUZZLES) if (p.slot && !quest.flags.has('k' + p.id) && !quest.solved(p.id)) mark(p.slot, '◇', '#7fe0ff', 4);
+    if (quest.flags.has('w6')) DECOR.forEach((d, i) => { const [u, v] = toMap(d.x, d.z), n = DECOR_NAME[d.kind][1]; if (n && found(100 + i)) { g2.fillStyle = 'rgba(12,22,40,0.7)'; g2.beginPath(); g2.arc(u, v, 8 * z, 0, 7); g2.fill(); icon(g2, n, u, v, 12 * z, '#cfe0ff'); } });
+    if (quest.flags.has('w3')) mark(PEAK, '▲ 山頂', '#ffb35c'); if (canFly(FIRES.length + 1)) mark(PUZZLES[63], '● 北の炉', '#ffb35c');
+    FIRES.forEach((f, i) => { const l = PUZZLES.filter(p => p.area === i); if (quest.flags.has('f' + i)) { const [u, v] = toMap(f.x, f.z); mark(f, `${'浜森湖山谷丘岬'[i]} ${l.filter(p => quest.solved(p.id)).length}/${l.length}`, '#fff', -11); icon(g2, '紋' + '浜森湖山谷丘岬'[i], u, v + 16 * z, 15 * z, '#ffe08a'); } });   // 紋は、台やかざりの石に出てくる
     for (const r of remotes.values()) { const [u, v] = toMap(r.fig.g.position.x, r.fig.g.position.z); g2.beginPath(); g2.arc(u, v, 5, 0, 7); g2.fillStyle = r.color; g2.fill(); mark({ x: r.fig.g.position.x, z: r.fig.g.position.z }, r.name, '#fff', 18); }
     const [u, v] = toMap(me.x, me.z); g2.save(); g2.translate(u, v); g2.rotate(-me.ry); g2.fillStyle = '#ff7a2c'; g2.strokeStyle = '#fff'; g2.lineWidth = 2; g2.beginPath(); g2.moveTo(0, -11); g2.lineTo(7, 8); g2.lineTo(-7, 8); g2.closePath(); g2.fill(); g2.stroke(); g2.restore();
-    $('where').textContent = `いま：${near().name}　謎 ${quest.count()}/${PUZZLES.length}` + (quest.items.some(t => quest.lies(t) && t.to != null) ? '　◆は、運べる部品' : '');
+    $('where').textContent = `いま：${near().name}　謎 ${quest.count()}/${PUZZLES.length}` + (quest.items.some(t => quest.lies(t) && t.to != null && found(t.to)) ? '　◆は、運べる部品' : '');
+  }
+  // かざりの名前と、地図のしるし（丸い床と足あとは、地図に出さない）
+  const DECOR_NAME = { bell: ['古い鐘', '鐘'], lamp: ['灯る石', '灯石'], slab: ['古い石板', '炎'], totem: ['目の石', '目'], plate: ['丸い床'], prints: ['だれかの足あと'] }, PEAK = { x: -228, z: 363 };   // 山頂：歩いて登れる、いちばん見晴らしのいい平らな所
+  const FLY = [...FIRES, PEAK, PUZZLES[63]], canFly = i => i < FIRES.length ? quest.flags.has('f' + i) : i === FIRES.length ? quest.flags.has('w3') : hearthOpen(quest);   // 飛べる所：たき火・山頂・1 度見つけた、島の名まえの炉
+  const TABS = { 地図: null, 帯: '帯', 絵: '写した絵', ことば: 'ことば', 謎: '謎の一覧' }; let tab = '地図';
+  function openTab(t) { tab = t; [...$('tabs').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === t)); $('mapPage').hidden = t !== '地図'; $('page').hidden = t === '地図'; if (t === '地図') drawMap(); else notes.show(t); }
+  for (const [t, name] of [...Object.entries(TABS), ['', 'とじる']]) { const b = document.createElement('button'); b.className = 'pill'; b.textContent = name || t; b.dataset.tab = t; b.onclick = () => { if (t) openTab(t); else $('mapPanel').hidden = true; }; $('tabs').append(b); }
+  const notes = makeNotes({ get: () => ({ quest, save, track, me }), page: $('page'), card: $('card'), look: LOOK, icon, onHint: showHint });
+  $('here').onclick = () => { const h = quest.here(me); if (h && !busy()) { $('cardPanel').hidden = false; notes.showCard(h.p); } };
+  // ヒント 3：次にさわる所に、光る輪と細い光の柱（25 秒か、盤が動くまで）
+  const glowMat = plain({ color: new THREE.Color(5, 2.6, 0.9), transparent: true, opacity: 0.8, depthWrite: false }), glow = new THREE.Group(); let glowing = null; glow.visible = false; view.scene.add(glow);
+  { const a = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.045, 8, 48).rotateX(Math.PI / 2), glowMat), b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 5, 8).translate(0, 2.5, 0), glowMat); a.renderOrder = b.renderOrder = 4; glow.add(a, b); }
+  function showHint(p, a) {
+    $('cardPanel').hidden = true; if (!a?.at) { banner('ここからは、次の手が見つかりません。「はじめから」の石で、もどってみましょう', 5); return; }
+    glowing = { p, v: p.v, left: 25 }; glow.position.set(a.at.x, world.heightAt(a.at.x, a.at.z) + 0.12, a.at.z); banner(a.say || (a.label ? `光る輪の所で「${a.label}」` : '光る輪の所へ'), 6); sound.play('hint');
   }
   const near = () => REGIONS.reduce((a, b) => Math.hypot(a.x - me.x, a.z - me.z) < Math.hypot(b.x - me.x, b.z - me.z) ? a : b);
   let far = true, camY = me.y, camD = 5, place = null, placeT = 0;
   const go = (x, z) => { me.warp(x, z); camY = me.y; far = true; };
-  mapC.addEventListener('click', e => { const u = e.offsetX / mapC.clientWidth, v = e.offsetY / mapC.clientHeight, x = (0.5 - u) * SIZE, z = (0.5 - v) * SIZE, f = FIRES.findIndex((p, i) => quest.flags.has('f' + i) && Math.hypot(p.x - x, p.z - z) < 45); if (f < 0) return; if (quest.load || quest.torch > 0 || (quest.hold >= 0 && quest.items[quest.hold].kind !== 'lantern')) { $('where').textContent = '物を運んでいる間は、飛べません。歩いて運ぶか、いちど置いてください'; return; } go(FIRES[f].x + 1.5, FIRES[f].z - 3); $('mapPanel').hidden = true; });
+  mapC.addEventListener('click', e => { const u = e.offsetX / mapC.clientWidth, v = e.offsetY / mapC.clientHeight, x = eyeAt().x + (0.5 - u) * SIZE / scale(), z = eyeAt().z + (0.5 - v) * SIZE / scale(), f = FLY.findIndex((p, i) => canFly(i) && Math.hypot(p.x - x, p.z - z) < (zoom ? 35 : 60));
+    if (f < 0) { const edge = c => Math.max(-SIZE / 3, Math.min(SIZE / 3, c)); zoom = zoom ? null : { x: edge(x), z: edge(z) }; drawMap(); return; } if (quest.load || quest.torch > 0) { $('where').textContent = '火や、持ち上げた石を運んでいる間は、飛べません'; return; } if (FLY[f] === PEAK) { go(PEAK.x, PEAK.z); pitch = 0; } else if (FLY[f].id === 63) { go(FLY[f].x - 1.2, FLY[f].z + 2.6); yaw = 0; pitch = 0.16; } else go(FLY[f].x + 1.5, FLY[f].z - 3); $('mapPanel').hidden = true; });   // 炉では、北に立って、南（字の石と、山の斜面）を見る
 
   // ── 重さを測る：7 つの場所を順にまわり、歩きながらぐるっと見わたす（場所ごとに、初めの 1 秒は数えない）──
   let bench = null; const SPOT = 6.3;
@@ -188,36 +263,59 @@ async function start() {
   }
 
   // ── 謎とセーブ ──
-  let quest = null, save = null, slot = -1, poke = 0, dawn = Date.now(), bannerT = 0, chip = '';
+  let quest = null, save = null, track = null, slot = -1, poke = 0, dawn = Date.now(), bannerT = 0, chip = '', badge = '', stale = 0, packed = false, rested = 0, dusk = -1, entry = {};
   const clockMs = () => (room ? roomApi.serverNow() : Date.now()) - dawn + (window.__adv2?.shift || 0);   // 遊びはじめ（部屋では、部屋ができたとき）からの時間。昼と夜を決める
   const banner = (t, sec = 2.4) => { $('banner').textContent = t; $('banner').hidden = false; bannerT = sec; };
-  // 遊びはじめる。base：島の進み（部屋では、作った人の進み）／i・own：記録するセーブの番号と中身（-1 なら記録しない）
+  // 遊びはじめる。base：島の進み（部屋では、作った人の進み）／i・own：記録するセーブの番号と中身（-1 なら記録しない。手帳は、その場かぎり）
   function begin(base, i, own) {
-    quest = makeQuest(world, base, { flag: k => put(k, {}), state: (n, v) => put('p' + n, { v }), ball: (n, k, d) => put(`b${n}_${k}`, d), item: (n, at) => put('i' + n, { at }) }); slot = i; save = own; dawn = base.t0 || Date.now();
+    quest = makeQuest(world, base, { flag: k => put(k, {}), state: (n, v) => put('p' + n, { v }), item: (n, at) => put('i' + n, { at }), rest: v => put('d', { v }), now: clockMs }); slot = i; save = own || saves.fresh('記録なし'); track = makeTrack(quest, save.run); dawn = base.t0 || Date.now(); if (save.seen.some(t => t.startsWith('63.1.b'))) quest.site(63).own.saw = true;
+    rested = quest.rested; dusk = -1; film = null; paper.hidden = true; stage.classList.remove('film'); stale = 0; packed = false; above = turnTo = glowing = null; entry = base === own ? {} : Object.fromEntries(Object.entries(quest.mid()).map(([k, v]) => [k, String(v)]));   // entry：入った時に、もう動いていた盤（自分の進みには数えない）
     const f = FIRES[quest.last]; go(f.x + 1.5, f.z - 3); yaw = Math.PI - 0.35; props.reset(); pitch = 0.16; for (const id of ['titlePanel', 'slotPanel']) $(id).hidden = true; place = null;
+    if (own && !own.ed) { save.ed = 5; record(); $('oldPanel').hidden = false; }      // v4 のセーブを、はじめて開いた：1 度だけ知らせる
   }
+  /* セーブ：札が増えた時・段が進んだ時・20 秒ごと・ページを閉じる時・はじめの画面へもどる時 */
   function record() {
-    if (slot < 0) return; if (saves.keep(slot, save)) return;
-    slot = -1; banner('セーブできません。ほかの画面で消されたか、保存の空きがありません', 6);
+    if (slot < 0) return; stale = 0; if (quest.hold >= 0 && !(room && !room.host)) save.items[quest.hold] = [me.x, me.z].map(v => Math.round(v * 10) / 10); save.day = (clockMs() + quest.rested * 1000) % (CYCLE * 1000); save.mid = Object.fromEntries(Object.entries(quest.mid()).filter(([k, v]) => String(v) !== entry[k]));
+    const ok = saves.keep(slot, save); if (ok === false) { slot = -1; banner('セーブを止めました。ほかの画面で、このセーブが消されています', 6); }
+    else if (!ok && !packed) banner('この端末の空きが足りず、いまはセーブできません。前のセーブは残っています', 6); packed = ok === null;
   }
-  function news() {                                                                   // 謎で起きたことを、知らせとセーブにする
-    let dirty = false;
-    const SAY = { torch: () => `火をもらった。${Math.round(quest.full)}秒で消える`, out: () => '火が消えた', good: p => `石が光った　${p.v[1]}/${p.len}`, bad: () => 'ちがう石だ。合図が変わった', remake: () => '雪玉を作りなおした', next: p => `いい調子！　${p.v[0]}/${p.rounds.length}　次の歌が始まる`, miss: () => 'ちがう石だ。もう一度、歌をきこう', again: () => '床の光が消えた。初めから', fake: () => '空っぽだ。にせの足あとだった', empty: () => '何も出てこない', heavy: () => '重すぎる。どれかをおろそう', back: () => '石は元の場所へ戻った', noshovel: () => '素手では掘れない。スコップがいる', take: t => `${t.name}を持った` + (t.to != null ? `。どこかの「${t.name}」のくぼみに合いそうだ` : ''), put: t => `${t.name}を置いた`, bell: () => 'ゴーン……', lamp: () => '' };
-    for (const { key, mine, p } of quest.events) {
-      const n = +key.slice(1);
-      if (/^s\d/.test(key)) { const gift = quest.items.find(t => t.from === n && !quest.flags.has('k' + t.to)); banner(`謎「${PUZZLES[n].name}」が解けた！` + (gift ? `　${gift.name}が出てきた` : '') + (quest.count() === PUZZLES.length ? '　全部の謎を解いた！' : ''), 5); save?.solved.push(n); dirty = true; }
-      else if (/^f\d/.test(key)) { banner(mine ? 'たき火に火がついた。次はここから始められます' : `仲間が「${REGIONS[n].name}」のたき火に火をつけた`, 3.5); save?.fires.push(n); dirty = true; }
-      else if (/^k\d/.test(key)) { banner(`「${PUZZLES[n].name}」が動きだした！`, 3.5); save?.placed.push(n); dirty = true; }
-      else if (key === 'rest') { if (save) { save.last = quest.last; save.fires.push(quest.last); } dirty = true; }
-      else if (/^l\d/.test(key)) banner('火皿に火がついた');
-      else { const t = SAY[key]?.(p); if (t) banner(t, 3); if (key === 'put' && save && !(room && !room.host)) { save.items[p.i] = [p.x, p.z].map(v => Math.round(v * 10) / 10); dirty = true; } }
+  // 地域の言葉のごほうび
+  const GIFT = ['地図に、まだの謎が「？」で出ます', 'ランタンの光が、遠くまでとどきます', 'たき火の丸太で、道具をよべます', '地図から、山頂へ飛べます', '部品の台が、地図に ◇ で出ます', '手帳の「ことば」に、働きの絵が出ます', '見つけた鐘や石が、地図に出ます'];
+  const called = t => t.kind === 'part' ? 'かけら' : t.name;                          // 部品は、名前を出さない（記号で見分ける）
+  // 解き終えた時の印。◎ 自分の力で／★ いちばん少ない手で
+  const honor = d => { if (!d || d.p.id > 63) return ''; if (d.self) save.self.push(d.p.id); if (d.best) save.best.push(d.p.id); return (d.self ? '　◎\u00a0自分の力で' : '') + (d.best ? '　★\u00a0いちばん少ない手で' : ''); };
+  function news(dt) {                                                                 // 謎で起きたことを、知らせ・音・手帳・セーブにする
+    let dirty = false; const done = track.step(dt, me), crown = p => honor(done.find(d => d.p === p));
+    const land = (p, f) => { if (p.k.push) setTimeout(f, 350); else f(); };           // 押して解いた時は、物が床についてから知らせる（転がる 0.35 秒）
+    const SAY = {
+      torch: () => `火をもらった。${Math.round(quest.full)}秒で消える${quest.full > 16 ? '。持っている間は、たき火へ飛べない' : ''}`, out: () => '手の火が消えた', undo: () => '1 つもどした', reset: () => 'この段の、はじめの形にもどした', full: () => '庭の中は、いま 2 人でいっぱい', take: t => `${called(t)}を持った` + (t.kind === 'part' ? '。持ったまま、地図のたき火へ飛べる' : ''), put: t => `${called(t)}を置いた`, fire: (p, e) => e.say, bell: () => 'ゴーン……',
+      asleep: t => `かけらは、まだ ねむっている（${quest.mood({ ...t, shake: 0 })}）`, wrong: () => 'このかけらは、この台に合わない', thaw: () => '氷が、とけた', call: () => 'よんだ道具が来た',
+      stage: p => { dirty = true; if (p.id === 63 && apart(p, me) < 9) turnTo = { yaw: 0, pitch: 0.18 }; return `${p.id === 63 ? '炉に火がついた' : '石が灯った'}　${p.v[0]}/${p.of}`; }, again: p => { dirty = true; return 'もう一度、最後まで解けた' + crown(p); },
+      copy: (p, e) => notes.copy(p, e.board, e.s) && '手帳に写した', word: (p, e) => { notes.sign(e.name, p, true); }
+    };
+    for (const e of quest.events) {
+      const { key, mine, p } = e, n = +key.slice(1), at = p && Number.isFinite(p.x) ? apart(p, me) : 0;
+      if (key === 's63') { film = curtain(quest); honor(done.find(d => d.p === p)); save.solved.push(n); dirty = true; }   // 島の名まえ：4.3 秒までは、いつもの呼び方と、何も変えない
+      else if (/^s\d/.test(key)) { const gift = quest.items.find(t => t.from === n && !quest.flags.has('k' + t.to)); const text = `謎「${PUZZLES[n].name}」が解けた！` + crown(p) + (gift ? `　${called(gift)}が出てきた` : '') + (quest.count() === PUZZLES.length ? '　全部の謎を解いた！' : ''); const last = n > 59 && [60, 61, 62].every(quest.solved); land(p, () => { banner(text, 5); sound.play('solve', {}, last ? 0 : quest.dist(quest.site(n), me)); }); if (last) setTimeout(() => { if (!busy()) turnTo = { yaw: Math.atan2(me.x - PUZZLES[63].x, me.z - PUZZLES[63].z), pitch: -0.3 }; }, 4500); save.solved.push(n); dirty = true; }
+      else if (/^f\d/.test(key)) { banner(mine ? 'たき火に火がついた。次はここから始められます' : `仲間が「${REGIONS[n].name}」のたき火に火をつけた`, 3.5); save.fires.push(n); sound.play('fire'); dirty = true; }
+      else if (/^k\d/.test(key)) { banner(`「${PUZZLES[n].name}」が動きだした！`, 3.5); save.placed.push(n); sound.play('set'); dirty = true; }
+      else if (/^t\d/.test(key)) { banner('かけらが、目をさました', 3.5); save.tuned.push(n); sound.play('set'); dirty = true; }
+      else if (/^w\d/.test(key)) { banner(`「${REGIONS[n].name}」の石が光りだした。${GIFT[n]}`, 7); save.words.push(n); sound.play('region'); dirty = true; }
+      else if (key === 'rest') { save.last = quest.last; save.fires.push(quest.last); dirty = true; }
+      else {
+        const t = SAY[key]?.(p, e), out = () => { if (t) banner(t, 3); if (key !== 'copy' || t) sound.play(key, e, at); }; if (key === 'stage' || key === 'again') land(p, out); else out();
+        if ((key === 'put' || key === 'call') && !(room && !room.host)) { save.items[p.i] = [p.x, p.z].map(v => Math.round(v * 10) / 10); dirty = true; }
+      }
     }
-    quest.events.length = 0; if (dirty && save) record();
+    quest.events.length = 0; notes.step(dt); if ((stale += dt) >= 20 || dirty) record();
   }
-  function act() { if (busy() || !quest) return; const a = quest.aim(me); if (a) { a.run(); poke = 0.45; } }
-  function letGo() { if (!quest) return; if (quest.hold >= 0) quest.putDown(me); else if (quest.load) quest.load = null; }
+  // 「さわる」を押しつづけると、aim に more がある物だけ、同じ所で続けて動く（柱を何段ものばす、など）
+  let held = null; const press = () => { const a = !busy() && quest?.aim(me); act(); held = a?.more ? { label: a.label, x: a.at.x, z: a.at.z, t: 0.45 } : null; };
+  const hold = (a, dt) => { if (!held) return; if (!a?.more || a.label !== held.label || Math.hypot(a.at.x - held.x, a.at.z - held.z) > 0.1) held = null; else if ((held.t -= dt) <= 0) { held.t = 0.24; act(); } };
+  function act() { if (showing()) { speak(); return; } if (busy() || !quest) return; const a = quest.aim(me); if (a) { a.run(); poke = 0.45; } }
+  function letGo() { if (!busy() && quest) quest.back(me)?.run(); }
 
-  // ── 4 人の部屋：しるし（たき火・火皿・解けた謎）・雪玉・石の輪を items に、位置を players に書く ──
+  // ── 4 人の部屋：しるし（たき火・火皿・解けた謎）・盤を items に、位置を players に書く ──
   const COLORS = ['#e2485a', '#3d8bff', '#3aa655', '#b65cff'], remotes = new Map(); let room = null, roomApi = null, pending = null, sendT = 0, lastSent = '';
   const stamp = () => Date.now() + Math.random(), put = (key, d) => { if (room?.ready) { const n = stamp(); room.seen[key] = n; roomApi.putItem(key, { ...d, n }); } };
   function nameTag(name, color) {
@@ -228,19 +326,20 @@ async function start() {
   function onRoom(code, players, id, _fx, match, items) {
     room ||= { code, me: id, seen: {}, ready: false }; let quiet = false;
     if (!room.ready) {                                                                // はじめの 1 回：作った人は島の進みを書き、入った人はそれを読む
-      if (pending.create) { begin(pending.own, pending.slot, pending.own); room.ready = true; room.host = true; dawn = roomApi.serverNow(); roomApi.setMatch({ solved: pending.own.solved, fires: pending.own.fires, placed: pending.own.placed, items: pending.own.items, last: pending.own.last, t0: dawn, n: stamp() }); }
+      if (pending.create) { begin(pending.own, pending.slot, pending.own); room.ready = true; room.host = true; dawn = roomApi.serverNow(); roomApi.setMatch({ solved: pending.own.solved, fires: pending.own.fires, placed: pending.own.placed, tuned: pending.own.tuned, words: pending.own.words, items: pending.own.items, last: pending.own.last, day: pending.own.day, mid: quest.mid(), t0: dawn, n: stamp() }); }
       else if (!match) return;
       else {
         const num = (v, max) => Object.values(v || {}).filter(n => Number.isInteger(n) && n >= 0 && n < max);
-        begin({ solved: num(match.solved, PUZZLES.length), fires: [0, ...num(match.fires, FIRES.length)], last: num([match.last], FIRES.length)[0] ?? 0, placed: num(match.placed, PUZZLES.length), items: match.items || {}, t0: +match.t0 || roomApi.serverNow() }, pending.slot, pending.own); room.ready = quiet = true;
+        begin({ solved: num(match.solved, PUZZLES.length), fires: [0, ...num(match.fires, FIRES.length)], last: num([match.last], FIRES.length)[0] ?? 0, placed: num(match.placed, PUZZLES.length), tuned: num(match.tuned, quest.items.length), words: num(match.words, REGIONS.length), day: +match.day || 0, items: match.items || {}, mid: match.mid || {}, t0: +match.t0 || roomApi.serverNow() }, pending.slot, pending.own); room.ready = quiet = true;
         const p = Object.entries(players).find(([k, q]) => k !== id && Array.isArray(q.s))?.[1].s; if (p && world.heightAt(+p[0] || 0, +p[2] || 0) > 0.5) go(+p[0] + 1.2, +p[2] - 1.2);   // 仲間のとなりへ
       }
       lastSent = ''; playing = true;
     }
-    for (const [key, d] of Object.entries(items || {})) {
-      if (!d || d.n === room.seen[key]) continue; room.seen[key] = d.n;
-      const [a, b] = key.slice(1).split('_').map(Number); if (/^(f[0-6]|l\d+_\d|[sk]\d+)$/.test(key) && (key[0] === 'f' || PUZZLES[a])) quest.raise(key, false, quiet); else if (/^p\d+$/.test(key)) quest.setState(a, d.v); else if (/^b\d+_\d$/.test(key)) quest.setBall(a, b, d); else if (/^i\d+$/.test(key)) quest.setItem(a, d.at);
+    for (const [key, d] of Object.entries(items || {}).sort(([a], [b]) => ((a[0] === 'p') - (b[0] === 'p')) * (quiet ? 1 : -1))) {   // 入った時は札が先（もう一度お祝いしない）。あとは盤が先（解けた形を見せてから、解けた事にする）
+      if (!d || d.n === room.seen[key]) continue; room.seen[key] = d.n; const n = +key.slice(1);
+      if (/^p\d+$/.test(key)) quest.setState(n, d.v); else if (/^i\d+$/.test(key)) quest.setItem(n, d.at); else if (key === 'd') quest.setRest(d.v); else quest.raise(key, false, quiet);
     }
+    if (quiet) { quest.events.length = 0; rested = quest.rested; track = makeTrack(quest, save.run); }   // 入る前に進んでいた段は、自分の分に数えない
     $('roomInfo').textContent = `部屋 ${code}・${Object.keys(players).length}/4`; $('roomHud').hidden = false;
     for (const k of [...remotes.keys()]) if (!players[k]) drop(k);
     const order = Object.keys(players).sort();
@@ -250,25 +349,25 @@ async function start() {
       o.t = t; o.id = k; if (o.fig.skin !== t[9]) { body.dress(o.fig, t[9]); adopt(o.fig); }
     }
   }
-  function leftRoom(message) { for (const k of [...remotes.keys()]) drop(k); room = null; $('roomHud').hidden = true; title(message); }
+  function leftRoom(message) { record(); for (const k of [...remotes.keys()]) drop(k); room = null; $('roomHud').hidden = true; title(message); }
   const PREVIEW = new URLSearchParams(location.search).get('preview') === '1';
   async function connect(create, code) {                                              // pending（使うセーブ）を決めてから呼ぶ
     if (PREVIEW) throw Object.assign(new Error('preview'), { userMessage: 'プレビューでは接続しません。' });
-    if (!roomApi) { roomApi = await import('./museum-room.js?v=4.27'); roomApi.setup('adventure2/room', 4); }
+    if (!roomApi) { roomApi = await import('./museum-room.js?v=4.27'); roomApi.setup('adventure2/v5', 4); }
     const name = roomApi.cleanName($('who').value) || 'ななし'; try { localStorage.setItem('museum:name', name); } catch (_) {}
     await roomApi.enter({ create, code, name, onRoom, onGone: () => leftRoom('部屋から出ました。通信が切れたか、部屋が作り直されました。進みは保存してあります。') });
   }
-  addEventListener('pagehide', () => { if (room) roomApi.leave(); });
+  addEventListener('pagehide', () => { record(); if (room) roomApi.leave(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) record(); });   // スマホは、閉じる時に pagehide が来ないことがある
   $('roomCopy').onclick = () => navigator.clipboard?.writeText(room.code).then(() => banner('コードをコピーした')).catch(() => banner(`コードは ${room.code}`)) ?? banner(`コードは ${room.code}`);
 
   // ── はじめの画面と、セーブ選び（10 個）──
   let mode = 'solo', pick = -1, playing = false;
-  function title(message = '') { document.querySelectorAll('.panel').forEach(p => { p.hidden = true; }); $('titlePanel').hidden = false; $('titleMsg').textContent = message; $('resume').hidden = !playing; }
+  function title(message = '') { document.querySelectorAll('.panel').forEach(p => { p.hidden = true; }); $('titlePanel').hidden = false; $('titleMsg').textContent = message; $('resume').hidden = !playing; drawLogo($('logo'), saves.load().some(v => v?.solved.includes(63))); }
   try { $('who').value = localStorage.getItem('museum:name') || ''; } catch (_) {}
-  $('back').onclick = () => { title(); $('titleMsg').textContent = room ? 'いま部屋にいます。ほかを選ぶと、部屋から出ます。' : ''; }; $('resume').onclick = () => { $('titlePanel').hidden = true; }; $('titleSkin').onclick = () => { $('skinPanel').hidden = false; };
+  $('back').onclick = () => { record(); title(); $('titleMsg').textContent = room ? 'いま部屋にいます。ほかを選ぶと、部屋から出ます。' : ''; }; $('resume').onclick = () => { $('titlePanel').hidden = true; }; $('titleSkin').onclick = () => { $('skinPanel').hidden = false; };
   $('solo').onclick = () => openSlots('solo'); $('create').onclick = () => openSlots('create');
   $('join').onclick = () => { if ($('roomCode').value.replace(/[^A-Za-z0-9]/g, '').length !== 6) { $('titleMsg').textContent = '部屋のコードは6文字です。'; return; } openSlots('join'); };
-  const when = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }, about = s => `謎 ${s.solved.length}/${PUZZLES.length}・たき火 ${s.fires.length}/${FIRES.length}`;
+  const when = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }, about = s => `謎 ${s.solved.length}/${PUZZLES.length}・たき火 ${s.fires.length}/${FIRES.length}・地域の言葉 ${s.words.length}/${REGIONS.length}`;
   function openSlots(m) { mode = m; pick = -1; $('titlePanel').hidden = true; $('slotPanel').hidden = false; $('slotHead').textContent = { solo: 'どのセーブで遊ぶ？', create: 'どのセーブで部屋を作る？', join: 'どのセーブに記録する？' }[m]; showSlots(); }
   function showSlots(msg = '') {
     const list = saves.load(), s = list[pick], empty = pick >= 0 && !s; $('slots').replaceChildren(...list.map((v, i) => {
@@ -298,9 +397,61 @@ async function start() {
   $('slotGo').onclick = () => start2(pick); $('slotNone').onclick = () => start2(-1); $('slotBack').onclick = () => title();
   $('slotCode').onclick = () => { const c = saves.toCode(saves.load()[pick]); $('code').textContent = c; navigator.clipboard?.writeText(c).then(() => { $('slotMsg').textContent = 'コピーしました。別の端末の、空きの番号で入れてください。'; }).catch(() => {}); };
   $('slotRename').onclick = () => { if ($('nameBox').hidden) { $('nameBox').hidden = false; $('slotRename').textContent = 'この名前にする'; $('saveName').focus(); return; } const name = saves.cleanName($('saveName').value), v = saves.load()[pick]; if (!name || !v) return; saves.write(pick, { ...v, name }); showSlots(); };
-  $('slotErase').onclick = () => { if ($('slotErase').textContent === '消す') { $('slotErase').textContent = '本当に消す'; $('slotMsg').textContent = '消すと元にもどせません。'; return; } if (slot === pick) { slot = -1; save = null; } saves.write(pick, null); showSlots(); };
+  $('slotErase').onclick = () => { if ($('slotErase').textContent === '消す') { $('slotErase').textContent = '本当に消す'; $('slotMsg').textContent = '消すと元にもどせません。'; return; } if (slot === pick) slot = -1; saves.write(pick, null); showSlots(); };
+
+  /* 終わりの場面（63 が解けた時）：字が山をこえる所から、カメラがいっしょに飛び、島の東の空から、西の湖と空を見る。絵と秒は adventure2-ending.js
+     終わったら、全員が、はじまりの浜のたき火の前へもどる */
+  const paper = $('film'), VIEW = new THREE.Vector3(-430, 165, -170), SIGHT = new THREE.Vector3(20, 200, -60), aimAt = new THREE.Vector3(), moonAt = new THREE.Vector3(); let from = null, cue = 0, late = 0, voice = [], miss = 0, stray = null, skipped = false, answer = 0;   // late 題の前で、止まって待った秒／voice 題に 1 字ずつ入った時（filmSec + late）／miss 返事をさがす人が、ちがう所にさわって足した秒／stray その所／skipped とばしたか／answer 浜で、島が返事を待っているか（1 待つ・2 呼んだ・0 すんだ）
+  const ending = makeEnding(paper, {
+    project() { camera.updateMatrixWorld(); moonAt.set(...SUN).multiplyScalar(1000).add(camera.position).project(camera); const w = paper.clientWidth, h = paper.clientHeight; return [(moonAt.x + 1) / 2 * w, (1 - moonAt.y) / 2 * h, h * 0.0313]; },
+    people: () => [saves.cleanName($('who').value), ...[...remotes.values()].map(o => o.name)].filter(n => n && n !== 'ななし')
+  });
+  /* 「名もなき」が落ちた所で、名まえを 1 字ずつ呼び、そのあと、絵の中から島の返事（飾り線）をさがす（さわる・E・スペース。しばらく何もしなければ、ひとりでに進む）
+     声の数は、部屋のみんなで 1 つ（k-grand の voices）。だれかが 1 字呼ぶと、全員の題に入る */
+  function speak(x, y) {
+    const p = quest.site(63), n = voices(quest), t = filmSec() + late; if (skipped || filmSec() < FILM.hold - 0.05 || n > 5 || n > voice.length || t - (voice.at(-1) ?? 0) < 0.2) return;
+    if (n < 5) p.k.speak(p, quest, n + 1); else if (t - voice[4] < 1.4) return; else if (x != null && ending.hit(x, y)) p.k.speak(p, quest, 6); else { miss += 4; stray = x == null ? null : { x, y, t }; }
+  }
+  function filmStep() {
+    if (!showing()) return; let t = filmSec();
+    if (t >= FILM.hold && !skipped && !(voice.length > 4 && voices(quest) > 5 && FILM.hold + late - voice[4] > 1.1)) {
+      late += t - FILM.hold; film += (t - FILM.hold) * 1000; t = FILM.hold; const n = voices(quest), i = voice.length, gone = t + late - (voice[i - 1] ?? t);
+      if (i < Math.min(5, n) && (!i || gone > 0.3)) { sound.play('beat', { pitch: TUNE[i] }); voice.push(t + late); quest.said = quest.now; } else if (n < 5 ? gone > (i ? 5 : 10) : n < 6 && gone + miss > 26) quest.site(63).k.speak(quest.site(63), quest, n + 1);
+    }
+    if (paper.hidden) {
+      document.querySelectorAll('.panel').forEach(p => { p.hidden = true; }); paper.hidden = false; paper.style.cssText = ''; stage.classList.add('film'); held = above = turnTo = face = null; from = { at: camera.position.clone(), to: camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60).add(camera.position) };
+      cue = CUES.findIndex(c => c[0] >= t); late = miss = 0; voice = []; stray = null; skipped = false; if (quest.night < 1) quest.rest(1);   // 昼なら、つぎの夜まで休む。何人がしても、同じ時刻になる
+    }
+    const up = v => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t); }, k = Math.min(1, (t - FILM.start) / (FILM.arrive - FILM.start)), e = up(k);
+    camera.position.lerpVectors(from.at, VIEW, e); camera.position.y = k < 0.35 ? from.at.y + (205 - from.at.y) * up(k / 0.35) : 205 + (VIEW.y - 205) * up((k - 0.35) / 0.65);   // 先に高く上がって、しろがね山をこえる
+    camera.lookAt(aimAt.lerpVectors(from.to, SIGHT, Math.min(1, e * 1.3))); if (k < 1) far = true;
+    while (CUES[cue] && CUES[cue][0] <= t) { if (t - CUES[cue][0] < 0.3) sound.play('beat', { pitch: CUES[cue][1] }, 40 * Math.sqrt(1 / CUES[cue][2] - 1)); cue++; }
+    ending.draw(t, late, voice.map(v => t + late - v), miss, stray && { ...stray, age: t + late - stray.t }); if (t >= FILM.end) endFilm();
+  }
+  function endFilm() {
+    film = from = null; stage.classList.remove('film'); paper.style.cssText = 'transition: opacity 1.8s 0.3s; opacity: 0; pointer-events: none'; setTimeout(() => { if (film === null) paper.hidden = true; }, 2200);
+    const n = [...remotes.keys()].filter(k => k < room?.me).length;      // みんなで、横にならぶ
+    const a = n * 0.42 - 0.13;                                                        // たき火の上の光と、出たばかりの月が、石に重ならずに見える所に立つ
+    quest.load = null; quest.torch = 0; go(FIRES[0].x - Math.sin(a) * 2.4, FIRES[0].z - Math.cos(a) * 2.4); yaw = Math.PI + 0.63; pitch = -0.05; place = near(); placeT = 0; props.sing(); answer = 1;
+    const q = quest, done = () => { if (quest === q && voices(q) < 6) q.site(63).k.speak(q.site(63), q, 6); }; if (remotes.size) setTimeout(done, 60000); else done();   // とばした人：題の前にいる仲間の分は、進めない（1 分まで待つ）
+  }
+  // 右上の「とばす」（11 秒から）なら、終わりへ。ほかの所なら、名まえを 1 字呼ぶ
+  paper.onclick = e => {
+    if (e.offsetX < paper.clientWidth * 0.82 || e.offsetY > paper.clientHeight * 0.2) { speak(e.offsetX, e.offsetY); return; }
+    if (filmSec() > FILM.skip && filmSec() < FILM.end - 2) { film = quest.now - (FILM.end - 1) * 1000; voice = [0, 0, 0, 0, 0]; skipped = true; }
+  };
 
   const clock = new THREE.Clock(), nrm = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0); let fpsN = 0, fpsT = 0, slowT = 0, stepN = 0, tick = 0;
+  /* 石板・見る石の前に立っている間、その絵を画面に大きく出す（3D の石板だけでは、スマホで細かい所が読めない）。変わった時だけ、0.15 秒に 1 回まで描き直す */
+  let sheetSign = '', sheetWait = 0, board = null, span = 0;
+  function showSheet(peep, dt) {
+    let hit = null; if (!busy() && !bench && !peep && !above) for (const p of quest.list) if (quest.up(p)) for (const b of p.k.eyes ? quest.eyes(p) : p.sides) if (apart(b, me) < 1.3) hit = { p, key: b.key };
+    const near = hit?.p.k.front; if (!hit) { if (sheetSign === 'face') face = null; sheetSign = ''; } $('sheet').hidden = !hit || !!near; if (!hit) return;
+    if (near) { if (!sheetSign) turnTo = seat = face = near(hit.p, me); sheetSign = 'face'; return; }   // 立っている石の裏（word）：絵でなく、石の面そのものへ寄る
+    if ((sheetWait -= dt) > 0 && sheetSign) return; sheetWait = 0.15;
+    const { p, key } = hit, eye = quest.eyes(p).some(e => e.key === key), v = quest.view(p, k => k === 'lit' ? quest.lit(me.x, me.z) : eye && k === key), sign = [p.id, key, quest.shown(p).s, JSON.stringify(v)].join();
+    if (sign !== sheetSign) { sheetSign = sign; notes.paint($('sheet'), p, v, key, 0.93); }
+  }
   function frame() {
     const real = clock.getDelta(), dt = Math.min(real, 0.05), time = clock.elapsedTime;
     if (window.WOS_PANEL_ACTIVE === false) return;                                   // ポータルで他のメニューを見ている間は止める
@@ -312,27 +463,34 @@ async function start() {
     }
     for (let left = dt; left > 1e-5; left -= 1 / 30) me.step(Math.min(left, 1 / 30), -Math.sin(yaw) * iy + Math.cos(yaw) * ix, -Math.cos(yaw) * iy - Math.sin(yaw) * ix);
 
-    if (!bench) { quest.night = nightAt(clockMs()); quest.step(dt, me, [...remotes.values()].map(o => ({ x: o.t[0], z: o.t[2], load: o.t[8], first: o.id < room?.me }))); news(); }
-    view.night(bench ? 0 : quest.night);
+    if (!bench) { quest.step(dt, me, [...remotes.values()].map(o => ({ x: o.t[0], z: o.t[2], ry: o.t[3], load: o.t[8], torch: o.t[6], first: o.id < room?.me })), clockMs()); news(dt); }
+    // 空：休んだ時は、2.5 秒かけて暗く（明るく）なる
+    if (quest.rested > rested) { rested = quest.rested; if (film === null) banner(quest.night > 0.5 ? '夜になった' : '朝になった', 3); } const dark = showing() ? 1 : quest.night, slow = showing() ? 1.5 : 2.5; dusk = dusk < 0 ? dark : Math.min(dusk + dt / slow, Math.max(dusk - dt / slow, dark)); view.night(bench ? 0 : dusk);
+    view.moon(!quest.solved(63) ? 0 : film === null ? 1 : Math.min(1, Math.max(0, (filmSec() - FILM.moon[1]) / 0.7)));   // 月は、島の名まえが分かってから、ずっと出る
+    const peep = busy() || bench ? null : quest.peep; under.visible = !peep; hero.g.visible = !peep && close < 0.6; $('peep').hidden = !peep;   // のぞき窓の間と、石の正面へ寄る間は、人の体をかくす
     hero.g.position.set(me.x, me.y, me.z); hero.g.rotation.y = me.ry; poke = Math.max(0, poke - dt);
-    // 雪玉を押す手：玉を「重い箱」として渡すと、体ごともたれかかる
-    const grip = b => { const y = world.heightAt(b.x, b.z), k = b.r * 0.7; return { x0: b.x - k, x1: b.x + k, y0: y, y1: y + b.r * 1.9, z0: b.z - k, z1: b.z + k, crate: { heavy: true } }; };
+    // 盤の玉や箱を押す手：「重い箱」として渡すと、体ごともたれかかる
+    const grip = b => { const y = world.heightAt(b.x, b.z); return { x0: b.x - b.half, x1: b.x + b.half, y0: y, y1: y + b.half * 1.9, z0: b.z - b.half, z1: b.z + b.half, crate: { heavy: true } }; };
     const doing = me.falling ? body.ACT.FALL : quest.torch > 0 || quest.push || quest.hold >= 0 || quest.load || poke > 0 ? body.ACT.REACH : 0;
-    body.pose(hero, dt, doing, time, !me.grounded, null, quest.push ? grip(quest.push.p.balls[quest.push.i]) : null);
+    body.pose(hero, dt, doing, time, !me.grounded, null, quest.push ? grip(quest.push) : null);
     const hand = fig => fig.pts[6].p, load = quest.hold >= 0 ? ITEM + quest.hold : quest.load ? quest.load.id * 16 + quest.load.i + 1 : 0, hands = [{ x: hand(hero).x, y: hand(hero).y, z: hand(hero).z, ry: me.ry, mine: true, torch: quest.torch > 0 ? quest.torch / quest.full : 0, load }];
     for (const o of remotes.values()) {                                               // 仲間：知らされた位置へ、なめらかに寄せる
       const g = o.fig.g, [tx, ty, tz, tr] = o.t, k = Math.hypot(tx - g.position.x, tz - g.position.z) > 8 ? 1 : 1 - Math.exp(-dt * 8); g.position.set(g.position.x + (tx - g.position.x) * k, g.position.y + (ty - g.position.y) * k, g.position.z + (tz - g.position.z) * k); g.rotation.y += Math.atan2(Math.sin(tr - g.rotation.y), Math.cos(tr - g.rotation.y)) * k;
-      const p = g.position; g.visible = Math.hypot(p.x - me.x, p.z - me.z) < 400; if (!g.visible) continue; body.pose(o.fig, dt, o.t[5], time, p.y - world.heightAt(p.x, p.z) > 0.3, null, o.t[7] > 0 && quest.list[Math.floor((o.t[7] - 1) / 4)]?.balls?.[(o.t[7] - 1) % 4] ? grip(quest.list[Math.floor((o.t[7] - 1) / 4)].balls[(o.t[7] - 1) % 4]) : null, 0);
+      const p = g.position; g.visible = !peep && Math.hypot(p.x - me.x, p.z - me.z) < 400; if (!g.visible) continue; body.pose(o.fig, dt, o.t[5], time, p.y - world.heightAt(p.x, p.z) > 0.3, null, o.t[7] ? grip({ x: p.x + Math.sin(g.rotation.y) * 1.1, z: p.z + Math.cos(g.rotation.y) * 1.1, half: 0.8 }) : null, 0);
       hands.push({ x: hand(o.fig).x, y: hand(o.fig).y, z: hand(o.fig).z, ry: g.rotation.y, torch: o.t[6] ? 1 : 0, load: o.t[8] });
     }
-    const aim = busy() || bench ? null : quest.aim(me); props.sync(quest, me, time, dt, hands, aim);
+    const aim = busy() || bench ? null : quest.aim(me); hold(aim, dt); props.sync(quest, me, time, dt, peep ? [] : hands, aim); showSheet(peep, dt);
+    if (glowing && ((glowing.left -= dt) <= 0 || glowing.p.v !== glowing.v)) glowing = null; if ((glow.visible = !!glowing)) glow.children[0].scale.setScalar(1 + Math.sin(time * 4) * 0.12);
     if (room?.ready && (sendT += dt) >= 0.2) {                                        // 1 秒に 5 回まで。動いたときだけ送る
-      sendT = 0; quest.flush(); const m = [...[me.x, me.y, me.z, me.ry].map(v => Math.round(v * 100) / 100), +(Math.hypot(me.hvx, me.hvz) > 0.4), doing, +(quest.torch > 0), quest.push ? quest.push.p.id * 4 + quest.push.i + 1 : 0, load, hero.skin]; if (m.join() !== lastSent) { lastSent = m.join(); roomApi.send(m); }
+      sendT = 0; const m = [...[me.x, me.y, me.z, me.ry].map(v => Math.round(v * 100) / 100), +(Math.hypot(me.hvx, me.hvz) > 0.4), doing, quest.torch > 0 ? 1 + quest.give : 0, +!!quest.push, load, hero.skin]; if (m.join() !== lastSent) { lastSent = m.join(); roomApi.send(m); }
     }
-    if (($('act').hidden = !aim) === false && $('act').textContent !== aim.label) $('act').textContent = aim.label; $('drop').hidden = !load || busy();
-    const here = quest.here(me), h = here?.p, done = h && quest.solved(h.id), WHY = { needs: () => `「${h.needs}」が足りない。台のくぼみが空いている`, night: () => 'いまは眠っている。夜になると動く', guard: () => 'だれかが「守り石」（むらさきの輪）に立つと動く' }, sky = quest.night < 0.05 ? '昼' : quest.night > 0.95 ? '夜' : nightAt(clockMs() + 3000) > quest.night ? '夕方' : '明け方';
-    const text = `謎 ${quest.count()}/${PUZZLES.length}・${sky}` + (h ? `|${h.name}${h.co ? '（2人以上）' : ''}　${done ? 'クリア' : here.need > 1 ? `${here.now}/${here.need}` : ''}|${done ? '' : h.why ? WHY[h.why]() : h.hint}` : '') + (quest.torch > 0 ? `|火 のこり ${Math.ceil(quest.torch)}秒` : '');
-    if (text !== chip) { chip = text; $('quest').replaceChildren(...text.split('|').filter(Boolean).map((t, i) => { const d = document.createElement(i === 1 && h ? 'b' : 'div'); d.style.display = 'block'; d.textContent = t; return d; })); }
+    if (($('act').hidden = !aim) === false && $('act').textContent !== aim.label) $('act').textContent = aim.label; const back = busy() || bench ? null : quest.back(me); if (!($('drop').hidden = !back) && $('drop').textContent !== back.label) $('drop').textContent = back.label;
+    const calling = film !== null && !showing(), here = quest.here(me), h = here?.p, sky = quest.night < 0.05 ? '昼' : quest.night > 0.95 ? '夜' : nightAt(clockMs() + quest.rested * 1000 + 3000) > quest.night ? '夕方' : '明け方';
+    const text = `謎 ${quest.count() - calling}/${PUZZLES.length}・${sky}`, burn = quest.torch > 0 ? `火 のこり ${Math.ceil(quest.torch)}秒` : ''; if (text + burn !== chip) { chip = text + burn; const b = document.createElement('b'); b.textContent = burn; $('quest').replaceChildren(text, ...(burn ? [b] : [])); }
+    // 名前の札：さわると、ヒントと写した絵。かざりには、名前だけの札を出す
+    const toy = !h && DECOR.find(d => apart(d, me) < 5), name = bench ? '' : h ? h.name : toy ? DECOR_NAME[toy.kind][0] : '', step = h && h.of > 1 ? `段 ${here.s + 1}/${h.of}` : '';
+    const more = !h ? '' : here.needs ? '足りない物がある。台のくぼみが空いている' : here.done && !(calling && h.id === 63) ? 'クリア' + notes.medals(h.id) : [h.local ? 'おさらい' : '', step, 'ヒント ›'].filter(Boolean).join('　'), sign = name + '|' + more;
+    if (sign !== badge) { badge = sign; const t = document.createElement('small'); t.textContent = more; t.className = here?.needs ? 'need' : ''; $('here').replaceChildren(name, ...(more ? [t] : [])); $('here').disabled = !h; } $('here').hidden = !name;
     if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').hidden = true;
     if (++tick % 30 === 0) adopt();
     const s = Math.floor(hero.walkT / Math.PI); if (s !== stepN) { stepN = s; if (me.grounded) view.print(me.x, me.z, me.ry, s % 2 ? -1 : 1); }
@@ -340,13 +498,26 @@ async function start() {
 
     // カメラ：キャラの少し上を中心に回る。地面にもぐらないよう、線の途中に地面があれば手前へ寄せる
     camY += (me.y - camY) * (1 - Math.exp(-dt * (me.grounded ? 9 : 4))); camY = Math.min(Math.max(camY, me.y - 2.4), me.y + 1.5);
-    const reach = 5.2 + 1.9 * Math.max(0, Math.sin(pitch)), ux = Math.sin(yaw) * Math.cos(pitch), uy = Math.sin(pitch), uz = Math.cos(yaw) * Math.cos(pitch), hy = camY + 1.35; let d = reach;
-    for (let k = 1; k <= 12; k++) { const r = reach * k / 12; if (hy + uy * r < world.heightAt(me.x + ux * r, me.z + uz * r) + 0.35) { d = Math.max(1.1, reach * (k - 1) / 12); break; } }
-    camD = d < camD ? camD + (d - camD) * (1 - Math.exp(-dt * 14)) : Math.min(d, camD + 4 * dt); if (far) camD = d;
-    const cx = me.x + ux * camD, cz = me.z + uz * camD; camera.position.set(cx, Math.max(hy + uy * camD, world.heightAt(cx, cz) + 0.3), cz); camera.lookAt(me.x, hy, me.z);
-    view.update(camera, me.x, me.y, me.z, time, far); far = false; view.render(camera);
+    // 見はらし：盤の上で見下ろすと、盤のまん中へ寄って（85%。ふちの決め石に立つ自分も、画面に入る）、盤が全部入る所まで上がる
+    if (turnTo) { const k = 1 - Math.exp(-dt * 7), a = Math.atan2(Math.sin(turnTo.yaw - yaw), Math.cos(turnTo.yaw - yaw)); yaw += a * k; pitch += (turnTo.pitch - pitch) * k; if (Math.abs(a) + Math.abs(turnTo.pitch - pitch) < 0.004) turnTo = null; } else if (above && pitch < 0.75) above = null;
+    const on = quest.field; if (on) board = on; if (!on && sheetSign !== 'face') face = null; $('wide').hidden = !(on || above) || !!peep || !!bench; $('wide').setAttribute('aria-pressed', !!(above || face)); $('wide').classList.toggle('new', unseen && !board?.k.front); stage.classList.toggle('over', !!above); close += ((face ? 1 : 0) - close) * (1 - Math.exp(-dt * 6)); const to = (a, b) => a + (b - a) * close;
+    const half = p => (p.k.span?.call ? p.k.span(p) : p.k.span || p.r) + 0.8; span += ((on ? half(on) : 0) - span) * (1 - Math.exp(-dt * 4)); const down = Math.min(1, Math.max(0, (pitch - 0.75) / 0.45)), rise = down * down * (3 - 2 * down), lean = board ? 0.85 * rise * Math.min(1, span / half(board)) : 0;
+    under.scale.multiplyScalar(1 + lean); under.material.opacity += lean * 0.45; under.position.y += lean * 0.5; here1.visible = lean > 0.05; here1.material.opacity = lean;      // 真上からは、足もとの影を大きく濃くする（白い体が、雪にまぎれない）
+    const low = 5.2 + 1.9 * Math.max(0, Math.sin(pitch)), reach = to(low + rise * Math.max(0, span * 1.75 - low), seat.far), ux = Math.sin(yaw) * Math.cos(pitch), uy = Math.sin(pitch), uz = Math.cos(yaw) * Math.cos(pitch);
+    const fx = to(me.x + (lean && (board.x - me.x) * lean), seat.x), fz = to(me.z + (lean && (board.z - me.z) * lean), seat.z), hy = to(camY + 1.35 + (lean && (world.heightAt(board.x, board.z) - camY - 1.35) * lean), world.heightAt(seat.x, seat.z) + seat.up); let d = reach;
+    for (let k = 1; k <= 12; k++) { const r = reach * k / 12; if (hy + uy * r < world.heightAt(fx + ux * r, fz + uz * r) + 0.35) { d = Math.max(1.1, reach * (k - 1) / 12); break; } }
+    camD = d < camD ? camD + (d - camD) * (1 - Math.exp(-dt * 14)) : Math.min(d, camD + Math.max(4, reach * 1.4) * dt); if (far) camD = d;
+    // のぞき窓：柱の列の線の上、石から 16 m 後ろ・地面から 1.35 m・手前 14 m までは描かない（この 3 つの数で、見える本数が規則と合うと計算してある）
+    // 縦 14° は、いちばん高い柱と数が丸い窓に入る、いちばん大きい見え方。広げると、描かない手前の地面の下に、海が見える
+    if (camera.fov !== (peep ? 14 : 60)) { camera.fov = peep ? 14 : 60; camera.near = peep ? 14 : 0.2; camera.updateProjectionMatrix(); }
+    if (peep) { const y = world.heightAt(peep.x, peep.z) + 1.35; camera.position.set(peep.x - peep.dx * 16, y, peep.z - peep.dz * 16); camera.lookAt(peep.x, y + 0.17, peep.z); }
+    else { const cx = fx + ux * camD, cz = fz + uz * camD; camera.position.set(cx, Math.max(hy + uy * camD, world.heightAt(cx, cz) + 0.3), cz); camera.lookAt(fx, hy, fz); }
+    if (film !== null) filmStep(); view.update(camera, me.x, me.y, me.z, time, far); far = false; view.render(camera);
 
-    const r = near(); if (r !== place && Math.hypot(r.x - me.x, r.z - me.z) < 130) { place = r; $('place').textContent = r.name; placeT = 3; } placeT -= dt; $('place').classList.toggle('on', placeT > 0);
+    // 地名：謎のそばでは、盤にかぶるので出さない
+    const r = near(); if (!h && r !== place && Math.hypot(r.x - me.x, r.z - me.z) < 130) { place = r; $('place').textContent = r.name; $('place').classList.remove('low'); placeT = 3; } placeT -= dt; $('place').classList.toggle('on', placeT > 0 && (!h || $('place').classList.contains('low')));
+    // 終わりの場面のあと、浜で返事を待つ光に、だれかが名まえを返した：下り階段が、のぼり階段にもどった所で、1 行
+    if (answer) { const f = vigil(quest)?.f; if (f) answer = 2; else if (answer > 1) { answer = 0; $('place').textContent = '島は、名のるたびに、返事を待っていた'; $('place').classList.add('low'); placeT = 7; } }
     fpsN++; fpsT += real;
     if (fpsT >= 0.5) {
       const fps = fpsN / fpsT; $('fps').textContent = `${fps.toFixed(0)} コマ／秒　画質 ${level < 0 ? '調整中' : LEVELS[level][0]}`; fpsN = fpsT = 0;
@@ -355,7 +526,7 @@ async function start() {
   }
   await rest('仕上げています'); begin({ solved: [], fires: [0], last: 0, placed: [], items: {} }, -1, null); title(); frame(); laps.push(['', performance.now()]); const made = Math.round(performance.now() - t0); renderer.setAnimationLoop(frame);
   $('load').style.opacity = 0; setTimeout(() => { $('load').hidden = true; }, 800);
-  window.__adv2 = { me, world, view, renderer, camera, hero, go, act, remotes, get quest() { return quest; }, get room() { return room; }, get slot() { return slot; }, set api(v) { roomApi = v; }, setLevel, apply, frame, made, look: (y, p) => { yaw = y; pitch = p; }, get bench() { return bench; }, set auto(v) { auto = v; } };   // 動作確認用
+  window.__adv2 = { me, world, view, renderer, camera, hero, go, act, remotes, get quest() { return quest; }, get save() { return save; }, get track() { return track; }, sound, notes, record, get room() { return room; }, get slot() { return slot; }, set api(v) { roomApi = v; }, setLevel, apply, frame, made, film: (sec, n, at) => { quest.now = at; film = at - sec * 1000; filmStep(); late = n ? 4 : 0; voice = new Array(n).fill(sec + late - 2); }, look: (y, p) => { yaw = y; pitch = p; }, get bench() { return bench; }, set auto(v) { auto = v; } };   // 動作確認用
 }
 </script>
 </body>

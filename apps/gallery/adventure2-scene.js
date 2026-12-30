@@ -3,7 +3,7 @@
    重くしないための決まり：遠い地面は粗い網にする／遠い木は 1 枚の板／影を落とすのは近くだけで、山の影は地図に焼きこむ／霧と色味は、別の処理を足さずに各材質の最後で計算する */
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SIZE, CELL, N, HALF, SUN, REGIONS, FIRES, hash, noise } from './adventure2-world.js?v=4.33';
+import { SIZE, CELL, N, HALF, SUN, REGIONS, FIRES, hash, noise } from './adventure2-world.js?v=5.00';
 
 const C = THREE.ShaderChunk, f3 = v => `vec3(${v.map(n => n.toFixed(5)).join(',')})`, clamp01 = v => Math.max(0, Math.min(1, v));
 // 空気の色（遠くほど、この色にとける。太陽のほうは暖かく、反対は青い）と、仕上げの色味（明るさを画面に収め、暗い所を青く、明るい所を暖かくする）
@@ -132,7 +132,7 @@ void main(){ vec3 d=normalize(vD); float y=max(d.y,0.),s=max(dot(d,SUN_DIR),0.);
   vec3 g=d*95.,i=floor(g); float k=h3(i),r=length(fract(g)-.5-(vec3(h3(i+7.),h3(i+13.),h3(i+29.))-.5)*.5); c+=step(.988,k)*smoothstep(.24,.0,r)*(.35+2.2*h3(i+3.))*mix(vec3(.75,.85,1.),vec3(1.,.86,.7),h3(i+5.))*smoothstep(.02,.2,d.y);
   float milk=fb(d.xz*2.+d.y*3.)*smoothstep(.45,.0,abs(dot(d,normalize(vec3(.5,.35,-.8))))); c+=vec3(.020,.022,.038)*milk*milk*5.*smoothstep(.05,.4,d.y);
   float n=max(d.z,0.),w=fb(vec2(d.x*2.2,d.z*1.3)+1.7),band=exp(-pow((d.y-.24-.20*w-.05*sin(d.x*7.+w*5.))*7.,2.)),fold=.45+.55*fb(vec2(d.x*16.+w*7.,d.y*1.6)); c+=mix(vec3(.05,.42,.24),vec3(.22,.10,.42),smoothstep(.25,.55,d.y))*band*fold*smoothstep(.1,.7,n)*.62;
-  c+=vec3(.30,.36,.48)*(pow(s,40.)*.16+pow(s,500.)*.5)+vec3(1.9,2.,2.1)*smoothstep(.99925,.99945,s)*(.72+.28*vn(d.xy*160.));
+  c+=vec3(.30,.36,.48)*(pow(s,40.)*.16+pow(s,90.)*.12);
   c=mix(c,vec3(.007,.012,.026)+vec3(.030,.040,.060)*pow(s,6.),exp(-y*9.)); gl_FragColor=vec4(c,1.); }`;
 
 export async function makeScenery(renderer, w, rest = async () => {}) {
@@ -148,8 +148,11 @@ export async function makeScenery(renderer, w, rest = async () => {}) {
   const skyScene = new THREE.Scene(); skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 32), skyMat));
   const cube = new THREE.WebGLCubeRenderTarget(768, { type: THREE.HalfFloatType }); new THREE.CubeCamera(0.1, 50, cube).update(renderer, skyScene); 
   // 昼の空と夜の空を、時刻に合わせて混ぜる。いつもカメラを包む大きな球に、いちばん先に描く
+  // 月：この島の夜空には、月の丸がない（かさと、影だけ）。島の名まえが分かると、のぼる（uMoon 0〜1。api.moon）
   const dark = new THREE.WebGLCubeRenderTarget(640, { type: THREE.HalfFloatType }), nightMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uSoft: { value: 0 } }, vertexShader: skyMat.vertexShader, fragmentShader: NIGHT_SKY }), ball = skyScene.children[0]; ball.material = nightMat; new THREE.CubeCamera(0.1, 50, dark).update(renderer, skyScene); ball.material = skyMat; nightMat.dispose();
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { a: { value: cube.texture }, b: { value: dark.texture }, uNight: U.uNight }, vertexShader: 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 vD; uniform samplerCube a,b; uniform float uNight; void main(){ float t=smoothstep(.35,1.,uNight); gl_FragColor=vec4(textureCube(a,vD).rgb*(1.-t)*mix(1.,.12,min(uNight*1.6,1.))+textureCube(b,vD).rgb*t,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); dome.renderOrder = -1000; dome.frustumCulled = false; scene.add(dome);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { a: { value: cube.texture }, b: { value: dark.texture }, uNight: U.uNight, uMoon: { value: 0 } }, vertexShader: 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 vD; uniform samplerCube a,b; uniform float uNight,uMoon; const vec3 SUN_DIR=${f3(SUN)};
+void main(){ float t=smoothstep(.35,1.,uNight),s=max(dot(normalize(vD),SUN_DIR),0.); vec3 q=(normalize(vD)-SUN_DIR)*30.; float sea=.5+.5*sin(q.x*3.1+sin(q.y*4.3)*1.3)*sin(q.y*3.7+q.z*2.1);
+  gl_FragColor=vec4(textureCube(a,vD).rgb*(1.-t)*mix(1.,.12,min(uNight*1.6,1.))+textureCube(b,vD).rgb*t+uMoon*t*(vec3(1.9,2.,2.1)*smoothstep(.99925,.99945,s)*(.74+.26*sea)+vec3(.30,.36,.48)*pow(s,500.)*.5),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); dome.renderOrder = -1000; dome.frustumCulled = false; scene.add(dome);
   skyMat.uniforms.uSoft.value = 1; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(skyScene, 0.01, 0.1, 50).texture; pm.dispose();
   const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.80, 0.58), 5.2); sun.castShadow = true; scene.add(sun, sun.target);
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 }); sun.shadow.normalBias = 0.06; sun.shadow.bias = -0.0004; sun.shadow.radius = 2.5;
@@ -204,7 +207,7 @@ export async function makeScenery(renderer, w, rest = async () => {}) {
   for (const list of cells.values()) { const m = new THREE.InstancedMesh(farGeo, farMat, list.length); list.forEach((n, i) => m.setMatrixAt(i, M.makeScale(w.trees[n + 3], w.trees[n + 3], w.trees[n + 3]).setPosition(w.trees[n], w.trees[n + 1], w.trees[n + 2]))); m.computeBoundingSphere(); scene.add(m); }
 
   const stoneMat = groundMat(1), rockNear = [1, 2, 3].map(s => { const m = new THREE.InstancedMesh(rockGeometry(s), stoneMat, 160); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; });
-  const block = new THREE.BoxGeometry(1, 1, 1, 5, 12, 5).translate(0, 0.5, 0); { const p = block.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 - 0.16 * y + 0.13 * noise(x * 2.5 + 5, y * 6 + z * 2.5, 120), e = 1 - 0.1 * (Math.abs(x) > 0.45 && Math.abs(z) > 0.45 ? 1 : 0); p.setXYZ(i, x * k * e, y + 0.03 * noise(x * 4, z * 4, 121) * (y > 0.5 ? 1 : 0), z * k * e); } block.computeVertexNormals(); }
+  const chipped = (...cuts) => { const block = new THREE.BoxGeometry(1, 1, 1, ...cuts).translate(0, 0.5, 0), p = block.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 - 0.16 * y + 0.13 * noise(x * 2.5 + 5, y * 6 + z * 2.5, 120), e = 1 - 0.1 * (Math.abs(x) > 0.45 && Math.abs(z) > 0.45 ? 1 : 0); p.setXYZ(i, x * k * e, y + 0.03 * noise(x * 4, z * 4, 121) * (y > 0.5 ? 1 : 0), z * k * e); } block.computeVertexNormals(); return block; }, block = chipped(5, 12, 5); Object.assign(block.userData, { far: chipped(3, 6, 3), reach: 30 });   // far：30 m より遠い盤で使う、あらい形（adventure2-parts.js の coarse）
   const posts = []; for (let n = 0; n < w.stones.length; n += 6) { const [x, y, z, h, wide, ry] = w.stones.slice(n, n + 6); posts.push(M.clone().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), new THREE.Vector3(wide, h, wide * 0.8))); }
   for (const [j, g] of REGIONS.entries()) if (j && j !== 5) {                         // 門の上に渡した石
     const [a, b] = [-1, 1].map(s => { for (let n = 0; n < w.stones.length; n += 6) if (Math.hypot(w.stones[n] - g.x - s * 2.6, w.stones[n + 2] - g.z) < 0.01) return new THREE.Vector3(w.stones[n], w.stones[n + 1] + w.stones[n + 3], g.z); }), d = b.clone().sub(a), l = d.length(); a.addScaledVector(d, -0.19); a.y += 0.3;
@@ -286,6 +289,7 @@ export async function makeScenery(renderer, w, rest = async () => {}) {
 
   const api = {
     scene, render, print, q, flame, block, stone: groundMat(2), warm(v) { warm = v; },
+    moon(v) { const n = v * U.uNight.value; dome.material.uniforms.uMoon.value = v; sun.intensity += 0.55 * n; U.uAmb.value.addScalar(0.02 * n); },   // night のあとに呼ぶ。月が出ると、雪が明るくなる
     // 0 が昼、1 が夜。月明かりは、日の光と同じ向きの、弱く青い光（影の向きが変わらないので、地図に焼いた山の影がそのまま使える）
     night(n) { U.uNight.value = n; const d = 1 - n; sun.color.setRGB(d + 0.42 * n, 0.80 * d + 0.56 * n - 0.20 * n * d, 0.58 * d + n - 0.45 * n * d); sun.intensity = 5.2 * d * d + 0.42 * n; U.uAmb.value.setRGB(d + 0.045 * n, d + 0.062 * n, d + 0.115 * n); },        // stone：雪のつもらない石（謎の道具）／warm：火の明かりを置く所
     set(o) {                                                                          // 画質を変える。trees と grass は、くわしく描く範囲（m）

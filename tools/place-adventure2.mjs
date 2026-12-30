@@ -1,164 +1,256 @@
-// もふもふ冒険 2 の謎 60 個の、場所と中身を決めて apps/gallery/adventure2-list.js に書く。
-// 番号（id）はセーブに残るので、公開したあとは並べかえない・消さない。増やすときは、下の LIST の最後に足す（64 個まで）。
-// 使い方：node tools/place-adventure2.mjs && node tools/build-adventure2.mjs && node tools/test-adventure2-quest.mjs
+// もふもふ冒険 2 の「場所」を全部決めて apps/gallery/adventure2-list.js に書く。盤の中身は作らない（中身は tools/adv2/<種類>.mjs → adventure2-b-<種類>.js）。
+// 番号（id）はセーブに残るので、並べかえない・消さない。まん中 x, z も、下の表の値のまま動かさない。
+// 使い方：node tools/place-adventure2.mjs && node tools/build-adventure2.mjs && node tools/test-adventure2.mjs
 import fs from 'node:fs';
 import { shape as exact } from './build-adventure2.mjs';
-import { FIRES, REGIONS, LAKE, HALF, hash } from '../apps/gallery/adventure2-world.js';
+import { FIRES, REGIONS, LAKE, HALF } from '../apps/gallery/adventure2-world.js';
+import relay from '../apps/gallery/adventure2-b-relay.js';
 
-// [種類, 地域（REGIONS の番号）, 名前, ヒント, 決まり]。co: 1 は 2 人以上用（守り石 guard に、だれかが立っている間だけ動く。plates は同時にふむ）
+// [種類, 地域（REGIONS の番号。-1 は島全体）, 名前, 難しさ 1〜5, 段の数, 2 人用か, x, z]。ならびが id
 const LIST = [
-  ['relay', 0, '四つの火皿', '火は長くもたない。近い皿から順に', { fixed: 1 }],
-  ['snow', 2, '大小の雪玉', '雪で太り、氷では太らず、火でとける', { fixed: 1 }],
-  ['ring', 5, '石の輪の合図', '離れた石板の前に立つと、記号が光る', { fixed: 1, len: 4 }],
-  ['relay', 1, '森の灯り道', '火皿は、火を足す休み場にもなる', { n: 4 }], ['relay', 5, '丘の送り火', '遠い皿へは、寄り道が近道', { n: 5 }],
-  ['relay', 4, '谷の火わたし', 'ひとりは守り石に、ひとりは火を', { n: 3, co: 1 }], ['relay', 6, '岬ののろし', '守り石をはなれると、皿は火を受けない', { n: 4, co: 1 }],
-  ['snow', 0, '三つの雪玉', '小・中・大。転がす長さで大きさが決まる', { sizes: [0, 1, 2] }], ['snow', 5, '雪だるまの台座', '太りすぎたら、火のそばへ', { sizes: [1, 2] }],
-  ['snow', 1, '森の雪玉', '小さいまま運ぶには、近道を', { sizes: [0, 2] }], ['snow', 6, 'ふたりの雪玉', '守り石に立つと、皿の輪が光る', { sizes: [1, 2], co: 1 }],
-  ['ring', 1, '森のひそひそ石', '夜になると、石がささやく', { n: 6, len: 3 }], ['ring', 6, '岬の合図', '見る人と、さわる人に分かれると早い', { n: 7, len: 4 }],
-  ['ring', 2, '湖のことづて', '五つの記号。声に出して覚えよう', { n: 8, len: 5 }], ['ring', 3, '山の長い合図', '守り石・石板・石の輪。手分けして', { n: 8, len: 4, co: 1 }],
-  ['plates', 0, 'いそぎ足の石', 'ふんだ石は、しばらくだけ光る', { n: 3 }], ['plates', 1, '四つ角の石', 'どの順に走るかが、かんじん', { n: 4 }], ['plates', 5, '五つの飛び石', '近い順とはかぎらない', { n: 5 }],
-  ['plates', 2, '息をあわせて', '二つの石を、同時に', { n: 2, far: 24, co: 1 }], ['plates', 4, '遠くのふたり', '見えなくても、同時に', { n: 2, far: 52, co: 1 }],
-  ['echo', 0, 'うたう石', 'まん中の石の歌を、まねしよう', { n: 4, rounds: [2, 3, 4] }], ['echo', 2, 'こだまの石', 'だんだん長くなる', { n: 5, rounds: [3, 4, 5] }], ['echo', 1, '雪の子守歌', '五つの石の、長い歌', { n: 5, rounds: [3, 5, 6] }],
-  ['echo', 3, '山のこだま', 'ひとりが守り、ひとりが歌う', { n: 5, rounds: [3, 4], co: 1 }], ['echo', 6, 'ふたりの歌', '守り石をはなれると、歌が止まる', { n: 6, rounds: [3, 4, 5], co: 1 }],
-  ['mirror', 0, '光の道', '鏡にさわると、向きが変わる', { w: 4, n: 4, turns: 2 }], ['mirror', 5, 'はねかえる光', '光を、丸い石まで', { w: 5, n: 6, turns: 3 }], ['mirror', 1, 'まよいの鏡', '使わない鏡もある', { w: 6, n: 9, turns: 4 }],
-  ['mirror', 2, '朝日の鏡', '守り石に立つと、光がつく', { w: 5, n: 6, turns: 3, co: 1 }], ['mirror', 3, '月の鏡', '月の出る間だけ、光がさす', { w: 6, n: 8, turns: 4, co: 1 }],
-  ['tiles', 0, '光る床', 'まわりの床も、いっしょに変わる', { w: 3, presses: 2 }], ['tiles', 2, 'うらがえしの床', '全部を光らせよう', { w: 3, presses: 3 }], ['tiles', 6, '九つの床板', '同じ床を2回は、意味がない', { w: 3, presses: 4 }],
-  ['tiles', 4, '十六の床', 'はしから、列ごとに', { w: 4, presses: 4, co: 1 }], ['tiles', 5, '守られた床', '守り石に立つと、床が目をさます', { w: 3, presses: 5, co: 1 }],
-  ['stroke', 0, '一筆の道', '同じ床は、2度ふめない', { w: 3, h: 3, holes: 1 }], ['stroke', 1, '雪ふみ', '全部の床を、1度ずつ', { w: 4, h: 3, holes: 2 }], ['stroke', 6, 'もどれない橋', '行き止まりに気をつけて', { w: 4, h: 4, holes: 3 }],
-  ['stroke', 2, 'うずまきの床', '守り石と、歩く人', { w: 4, h: 4, holes: 2, co: 1 }], ['stroke', 5, 'ひとふで山', '外で見る人が、道を教えよう', { w: 5, h: 4, holes: 4, co: 1 }],
-  ['trail', 0, 'だれかの足あと', 'スコップを持って。とぎれた先、5歩ほど', { n: 1 }], ['trail', 1, 'きつねの宝', '足あとは二すじ。本物は一つ', { n: 2 }], ['trail', 2, '三すじの足あと', 'とぎれた先へ、まっすぐ', { n: 3 }],
-  ['trail', 6, '岬の宝', '向いている方へ、まっすぐ', { n: 2 }], ['trail', 4, '消えた旅人', 'どこかで、道をまちがえている', { n: 3 }],
-  ['count', 0, '数え石', '雪だるま・石の塔・旗。まわりにいくつある？', { max: 4 }], ['count', 1, '森の数あそび', '木のかげも、よく見て', { max: 5 }], ['count', 5, '丘の暗号', '数えた数に、石を合わせる', { max: 6 }],
-  ['count', 2, '湖の番号', '守り石に立つと、石が動く', { max: 6, co: 1 }], ['count', 6, '岬の番号', '手分けして数えよう', { max: 8, co: 1 }],
-  ['scale', 0, 'ちょうどの石', '台の数字に、ぴったり合わせる', { n: 4 }], ['scale', 2, '重さくらべ', '全部のせると、重すぎる', { n: 5 }], ['scale', 4, '谷の天びん', '数字は、石の重さ', { n: 6 }],
-  ['scale', 1, 'つりあう石', '守り石に立つ間だけ、量れる', { n: 6, co: 1 }], ['scale', 5, 'ふたりの天びん', '運ぶ人と、守る人', { n: 7, co: 1 }],
-  ['star', 0, '石の星座', '星が出たら、石板の絵のとおりに', { w: 3, n: 3, turn: 0 }], ['star', 1, 'まわる星空', '高い石が、目じるし', { w: 3, n: 4, turn: 1 }], ['star', 6, 'さかさの星', '絵の向きと、石の向きはちがう', { w: 4, n: 5, turn: 2 }],
-  ['star', 3, 'うつし石', '守り石と、高い石をたよりに', { w: 4, n: 5, turn: 3, co: 1 }], ['star', 4, 'ふたつの星', '石板を読む人と、さわる人', { w: 4, n: 6, turn: 1, co: 1 }],
+  ['relay', 0, '四つの火皿', 1, 3, 0, 0, -548], ['snow', 2, '氷の池の雪玉', 2, 4, 0, 12, -178],
+  ['ring', 5, '石の輪の合図', 5, 4, 0, 400, 300], ['relay', 1, '森の灯り道', 2, 4, 0, 389.7, -93.5],
+  ['relay', 5, '丘の送り火', 4, 3, 0, 335.7, 251.2], ['relay', 4, '谷の火はこび', 3, 3, 1, -367.3, 167.8],
+  ['relay', 6, '岬ののろし', 4, 4, 1, -420.5, -305.5], ['snow', 0, '雪玉の庭', 1, 4, 0, 78.1, -570.9],
+  ['snow', 5, '残り火の雪玉', 4, 4, 0, 376.4, 227.2], ['snow', 1, '森の雪玉', 3, 4, 0, 357.4, -202.3],
+  ['snow', 6, 'ふたりの雪玉', 4, 4, 1, -277.6, -384.4], ['ring', 1, '森のひそひそ石', 3, 4, 0, 361, -241.2],
+  ['ring', 6, '岬の合図', 4, 4, 0, -309.4, -468.7], ['ring', 2, '湖のことづて', 2, 4, 0, 64.3, -233.7],
+  ['ring', 3, '山の長い合図', 4, 4, 1, -54.2, 202], ['plates', 0, '入れかわる門', 1, 5, 0, -87.2, -579.2],
+  ['plates', 1, '四つ角の庭', 3, 4, 0, 293.8, -225.3], ['plates', 5, '丘の迷い庭', 5, 4, 0, 406.1, 236.5],
+  ['plates', 2, '息をあわせて', 3, 4, 1, -31.1, -258.1], ['plates', 4, 'のこる人、行く人', 4, 4, 1, -377.6, 80],
+  ['echo', 0, 'うたう石', 1, 4, 0, -65.3, -592], ['echo', 2, 'こだまの石', 2, 4, 0, -10.3, -201.8],
+  ['echo', 1, '雪の子守歌', 3, 4, 0, 383.6, -218.2], ['echo', 3, '山のこだま', 4, 4, 1, -29.8, 290.9],
+  ['echo', 6, 'ふたりの歌', 5, 4, 1, -393.7, -329.3], ['mirror', 0, '光の道', 1, 4, 0, 16.2, -611.9],
+  ['mirror', 5, 'はねかえる光', 3, 4, 0, 376.7, 269], ['mirror', 1, 'まよいの鏡', 4, 4, 0, 398.8, -146],
+  ['mirror', 2, '朝日の鏡', 3, 4, 1, -42.4, -198.7], ['mirror', 3, '月の鏡', 5, 4, 1, -56, 168.2],
+  ['tiles', 0, '光る床', 1, 4, 0, -4.7, -496.8], ['tiles', 2, 'かげのある箱', 2, 4, 0, 81.1, -258.4],
+  ['tiles', 6, '雪にしずむ箱', 3, 4, 0, -392.9, -390.7], ['tiles', 4, 'まわる灯り', 4, 4, 1, -212.5, 174.9],
+  ['tiles', 5, '雪の下の灯', 5, 4, 1, 351.5, 295.6], ['stroke', 0, '一筆の道', 1, 4, 0, -33.9, -579.7],
+  ['stroke', 1, '雪ふみ', 2, 4, 0, 356, -146.7], ['stroke', 6, '一枚の石板', 3, 4, 0, -377, -348.8],
+  ['stroke', 2, '雪だるまの庭', 3, 4, 1, 97.4, -234.3], ['stroke', 5, 'ひとふで山', 5, 4, 1, 367.7, 327],
+  ['trail', 0, 'だれかの足あと', 1, 4, 0, -64.8, -620], ['trail', 1, 'きつねの宝', 2, 4, 0, 313.9, -197.2],
+  ['trail', 2, '湖の足あと', 3, 4, 0, -77.4, -205.6], ['trail', 6, '岬の宝', 4, 4, 0, -250.8, -355.6],
+  ['trail', 4, '消えた旅人', 5, 4, 0, -319.7, -83.3], ['count', 0, '数え石', 1, 4, 0, -25, -636.4],
+  ['count', 1, '森の数あそび', 2, 4, 0, 292.7, -119.8], ['count', 5, '丘の暗号', 4, 4, 0, 434.8, 268],
+  ['count', 2, '湖の番号', 3, 4, 1, 5.8, -277.5], ['count', 6, '岬の影絵', 4, 4, 1, -296.8, -273.2],
+  ['scale', 0, 'のこす糸', 1, 4, 0, 69.3, -626], ['scale', 2, '重さくらべ', 2, 4, 0, 39.6, -303.4],
+  ['scale', 4, '谷の天びん', 4, 4, 0, -196.8, 100.9], ['scale', 1, 'つりあう石', 3, 4, 1, 281.9, -180.8],
+  ['scale', 5, 'ふたりの天びん', 5, 4, 1, 413.8, 334.7], ['star', 0, '石の星座', 1, 4, 0, 72.5, -599.2],
+  ['star', 1, 'まわる星空', 3, 4, 0, 371, -180.6], ['star', 6, 'さかさの星', 4, 4, 0, -381.6, -489.5],
+  ['star', 3, 'うつし石', 4, 3, 1, 93.1, 223.5], ['star', 4, 'ふたつの星', 5, 3, 1, -192.5, 160.9],
+  ['grand', 2, '湖の箱庭', 5, 3, 0, 20, -60], ['grand', -1, '六つの鐘', 4, 4, 0, 0, 0],                 // 61・62 の場所は、かざりから決める
+  ['grand', -1, '四つのランタン', 4, 2, 0, 0, 0], ['grand', -1, '島の名まえ', 5, 2, 0, -166, 656],
+];
+/* 盤の大きさ（m）。r：平らにして、木と岩をどける半径／rim：柱（南東）と、はじめからの石（南西）までの長さ／south：決め石までの長さ（まん中から南へ） */
+const SIZE = {
+  relay: { r: 40, rim: 3.4 }, snow: { r: 8, rim: 8.8 }, ring: { r: 9, rim: 9.7 }, plates: { r: 11.5, rim: 11.9 }, echo: { r: 6.5, rim: 7 },
+    mirror: { r: 9.5, rim: 10.2 },
+  tiles: { r: 7, rim: 5.9 }, stroke: { r: 7.5, rim: 8.2 }, count: { r: 8, rim: 8.4, south: 8.4 }, scale: { r: 6.5, rim: 7, south: 6.9 },
+    star: { r: 10.5, rim: 11, south: 10.2 }, trail: { r: 18 },
+};
+// 種類の値とちがう所だけ
+const REACH = {
+  2: { r: 15, rim: 16.8 }, 5: { r: 60 }, 6: { r: 75 }, 40: { r: 18 }, 41: { r: 20 }, 42: { r: 23 }, 43: { r: 25 }, 44: { r: 27 },
+  60: { r: 36, rim: 3.6 }, 61: { r: 3 }, 62: { r: 3 }, 63: { r: 6 }
+};
+// 見る石（mirror は、灯り台が見る石をかねるので、規則のファイルが決める）
+const EYES = { 14: 'ab', 23: 'ab', 24: 'ab', 33: 'a', 34: 'a', 38: 'a', 39: 'a', 48: 'ab', 49: 'a', 53: 'ab', 54: 'ab', 58: 'ab', 59: 'ab' };
+const HIDDEN = [33, 49];                                                          // 見る石を、盤から見えない所（尾根の向こう）に置きたい謎
+// 運ぶ部品：[もらえる謎, いる謎, 名前, ねむり方（ice 氷づけ・mute だまっている・fog 曇っている）]。順番がセーブの番号（6〜15）
+// MARKS：かけらと、その台にほる記号。名前は画面に出さないので、10 個とも、ちがう形にする
+const MARKS = ['月', '魚', '山', '波', '渦', '目', '木', '星', '滴', '四角'];
+const CHAINS = [
+  [3, 27, '鏡のかけら', 'ice'], [15, 31, '床のかけら'], [20, 22, '歌うかけら', 'mute'], [40, 46, '鉄のかぎ', 'ice'], [41, 56, '星の石', 'mute'], [50, 12, '合図の石'],
+  [35, 37, '白い石板'], [26, 17, '光る玉', 'fog'], [43, 57, '黒い星', 'ice', 'fog'], [47, 54, 'おもりの石']
+];
+// 前の版と同じ、部品の出る所（盤と重なる 26・35 と、動かした 41・43 は、下で決めなおす）
+const DROPS = { 3: [387.6, -96.1], 15: [-70.5, -580.3], 20: [-55.8, -591], 40: [-47.2, -610.5], 50: [61.5, -621.4], 47: [427.9, 254.4] };
+// はじめから置いてある道具：[種類, 名前, x, z]。順番がセーブの番号（0〜5 と 16〜19）
+const TOOLS = [
+  ['lantern', 'ランタン', 3.6, -582.1], ['lantern', 'ランタン', 353.7, -178.2], ['lantern', 'ランタン', -13.6, 321.4], ['lantern', 'ランタン', 402.1, 305.1],
+  ['shovel', 'スコップ', -4.4, -582.7], ['shovel', 'スコップ', -372.8, 99.6]
+];
+// 謎と関係のない仕掛け：[種類, x, z, 向き, 記号の番号]。場所は前の版のまま（はじめの丸い床だけは、33 の輪の手がかりと思われたので、はなした）
+const DECOR = [
+  ['bell', -100.7, -375.7, 4.65, 5], ['totem', 326.9, 62.9, 3.33, 7], ['lamp', -379.3, -200.1, 2.31, 7], ['plate', -152, 200, 0.85, 5],
+    ['prints', 189.1, -458.3, 1.2, 4], ['slab', 257.2, -166, 2.13, 5],
+  ['bell', -14.9, -562.8, 6.04, 3], ['totem', 325.2, -450.1, 4.75, 3], ['lamp', -274.5, -414.6, 2.24, 1], ['plate', -488.3, -163.1, 0.43, 2],
+    ['prints', 356.8, 212.7, 1.86, 5], ['slab', 337.8, -55.9, 0.4, 5],
+  ['bell', -157.5, -199.2, 6.13, 6], ['totem', 82, -504.2, 3.76, 0], ['lamp', 605.6, -54.6, 4.76, 5], ['plate', 110, -335.6, 3.94, 4],
+    ['prints', 191, 152.3, 5.86, 4], ['slab', -57.9, 322.4, 2.93, 4],
+  ['bell', 167.9, -81.4, 3.64, 0], ['totem', -146.8, -46.3, 2.22, 0], ['lamp', 210, -218.2, 0.57, 8], ['plate', -201.6, -1.3, 2.86, 8],
+    ['prints', 51.4, 117.5, 4.25, 2], ['slab', 378.4, -378, 2.12, 8],
+  ['bell', 118.3, -174.8, 5.47, 6], ['totem', -273.7, -171.8, 1.35, 7], ['lamp', 418.3, 152.5, 1.64, 7], ['plate', 224.7, 243, 3.28, 0],
+    ['prints', 306.9, -271.3, 3.54, 7], ['slab', 117.4, 150.8, 2.4, 3],
+  ['bell', 275.4, -538.7, 0.24, 8], ['totem', 462, -338.6, 1.64, 7], ['lamp', 22, -371.6, 3.15, 0], ['plate', 194, -8.3, 0.91, 4],
+    ['prints', 546.8, 173, 4.53, 8], ['slab', -536.8, -247.6, 0.18, 5],
 ];
 
-// 運ぶ部品：[もらえる謎, いる謎, 部品]。もらえる謎を解くと、そこに部品が出てくる。いる謎は、台（slot）に部品をはめるまで動かない
-const CHAINS = [[3, 27, '鏡のかけら'], [15, 31, '床のかけら'], [20, 22, '歌うかけら'], [40, 46, '鉄のかぎ'], [41, 56, '星の石'], [50, 12, '合図の石'], [35, 37, '白い石板'], [26, 17, '光る玉'], [43, 57, '黒い星'], [47, 54, 'おもりの石']];
-const NIGHT = [11, 29, 55];                                                           // 夜にだけ動く謎
-// はじめから置いてある道具：[種類, 名前, たき火の番号, 向き, 距離]
-const TOOLS = [['lantern', 'ランタン', 0, 0.9, 4.6], ['lantern', 'ランタン', 1, 2.2, 4.6], ['lantern', 'ランタン', 3, 4, 4.8], ['lantern', 'ランタン', 5, 0.4, 5.5], ['shovel', 'スコップ', 0, 5.2, 5], ['shovel', 'スコップ', 4, 3.3, 5]];
-const DECOR = ['bell', 'totem', 'lamp', 'plate', 'prints', 'slab'], DECOR_N = 36;     // 謎と関係のない仕掛け
-
-const R1 = v => Math.round(v * 10) / 10, R2 = v => Math.round(v * 100) / 100, pt = (x, z, more) => ({ x: R1(x), z: R1(z), ...more }), gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), TAU = Math.PI * 2;
+const TAU = Math.PI * 2, R1 = v => Math.round(v * 10) / 10, R2 = v => Math.round(v * 100) / 100,
+  pt = (x, z, more) => ({ x: R1(x), z: R1(z), ...more }), gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// 角度は 0 が北、+ が西まわり（+x が西）
+const from = (p, a, d, more) => pt(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, more), SE = -Math.PI * 0.75, SW = Math.PI * 0.75, S = Math.PI;
+const mulberry = s => () => {
+  s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
 // 地形の高さを 3m きざみの表にしておく（何百万回も読むので）
-const G = 3, W = HALF * 2 / G + 1, T = new Float32Array(W * W); for (let k = 0, n = 0; k < W; k++) for (let i = 0; i < W; i++, n++) T[n] = exact(i * G - HALF, k * G - HALF);
-const shape = (x, z) => { const u = Math.max(0, Math.min(W - 1.001, (x + HALF) / G)), v = Math.max(0, Math.min(W - 1.001, (z + HALF) / G)), i = Math.floor(u), k = Math.floor(v), a = u - i, b = v - k, n = k * W + i; return (T[n] * (1 - a) + T[n + 1] * a) * (1 - b) + (T[n + W] * (1 - a) + T[n + W + 1] * a) * b; };
+const G = 3, W = HALF * 2 / G + 1, T = new Float32Array(W * W);
+for (let k = 0, n = 0; k < W; k++) for (let i = 0; i < W; i++, n++) T[n] = exact(i * G - HALF, k * G - HALF);
+const shape = (x, z) => {
+  const u = Math.max(0, Math.min(W - 1.001, (x + HALF) / G)), v = Math.max(0, Math.min(W - 1.001, (z + HALF) / G)), i = Math.floor(u),
+    k = Math.floor(v), a = u - i, b = v - k, n = k * W + i;
+  return (T[n] * (1 - a) + T[n + 1] * a) * (1 - b) + (T[n + W] * (1 - a) + T[n + W + 1] * a) * b;
+};
 const slope = (x, z, e = 2) => Math.hypot(shape(x + e, z) - shape(x - e, z), shape(x, z + e) - shape(x, z - e)) / (2 * e);
-const good = (p, max = 0.3) => Math.hypot(p.x, p.z) < HALF * 0.86 && gap(p, LAKE) > LAKE.r + 26 && slope(p.x, p.z) < max && (h => h > 3.5 && h < 95)(shape(p.x, p.z));
-const flat = (p, r, max = 0.2) => { for (let a = 0; a < 8; a++) for (const k of [0.5, 1, 1.6]) if (!good({ x: p.x + Math.cos(a / 8 * TAU) * r * k, z: p.z + Math.sin(a / 8 * TAU) * r * k }, max)) return false; return good(p, max); };
-const way = (a, b, max = 0.5) => { const n = Math.ceil(gap(a, b) / 2.5); for (let i = 0; i <= n; i++) { const t = i / n; if (!good({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }, max)) return false; } return true; };
-const LAND = new Uint8Array(W * W), id3 = p => Math.round((p.z + HALF) / G) * W + Math.round((p.x + HALF) / G); { const ok = n => { const i = n % W, k = Math.floor(n / W); return i > 1 && k > 1 && i < W - 2 && k < W - 2 && T[n] > 0.8 && Math.hypot(T[n + 1] - T[n - 1], T[n + W] - T[n - W]) < 0.62 * 2 * G; }; let list = [id3(FIRES[0])]; LAND[list[0]] = 1; while (list.length) { const next = []; for (const n of list) for (const d of [1, -1, W, -W]) if (!LAND[n + d] && ok(n + d) && ok(n + d + 1) && ok(n + d - 1) && ok(n + d + W) && ok(n + d - W)) { LAND[n + d] = 1; next.push(n + d); } list = next; } }
-const mulberry = s => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const pick = (rnd, list, n) => { const a = [...list]; for (let i = 0; i < n; i++) { const j = i + Math.floor(rnd() * (a.length - i)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
-const turn = (a, b) => Math.atan2(b.x - a.x, b.z - a.z), from = (p, a, d) => pt(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d), circle = (c, n, r, a0 = 0) => Array.from({ length: n }, (_, i) => from(c, a0 + i / n * TAU, r));
-const board = (c, w, h, s) => Array.from({ length: w * h }, (_, i) => ({ x: R2(c.x + (i % w - (w - 1) / 2) * s), z: R2(c.z + (Math.floor(i / w) - (h - 1) / 2) * s) }));
-// 石板：c から向き a へ d はなして立て、c のほうを向ける。px・pz は、前に立つ所
-const slab = (c, a, d, front = 1.9) => { const s = from(c, a, d), q = from(c, a, d - front); return { ...s, px: q.x, pz: q.z, ry: R2(Math.atan2(c.x - s.x, c.z - s.z)) }; };
-
-/* 種類ごとの作り方：場所 c に、中身を決めて返す（置けなければ null）。
-   r：この謎の広さ／clear：木や岩を置かない所 [x, z, 半径, 平らにする半径]／solid：ぶつかる円 [x, z, 半径] */
-const MAKE = {
-  relay(c, o, rnd) {
-    if (!good(c, 0.25)) return null; const pts = []; let last = c, a = rnd() * TAU;
-    for (let i = 0; i < o.n; i++) { let q = null; for (let t = 0; t < 40 && !q; t++) { const b = a + (rnd() - 0.5) * 3.4, e = from(last, b, 25 + rnd() * 12); if (good(e, 0.28) && [c, ...pts].every(p => gap(p, e) > 24) && way(last, e, 0.42)) { q = e; a = b; } } if (!q) return null; pts.push(q); last = q; }
-    const legs = pts.map((p, i) => { const f = i ? pts[i - 1] : c; return gap(p, f) + Math.max(0, shape(p.x, p.z) - shape(f.x, f.z)) * 1.6; });
-    return { source: c, bowls: pts, time: Math.ceil(Math.max(...legs) / 2.6 + 4), clear: [c, ...pts].map(p => [p.x, p.z, 3]), solid: [[c.x, c.z, 0.8], ...pts.map(p => [p.x, p.z, 0.42])] };
-  },
-  snow(c, o, rnd) {
-    if (!flat(c, 4, 0.16)) return null; const SIZE = [{ d: 9, min: 0.38, max: 0.54, show: 0.47 }, { d: 22, min: 0.55, max: 0.76, show: 0.66 }, { d: 46, min: 0.8, max: 9, show: 0.9 }], dishes = [];
-    for (const k of o.sizes) { let q = null; for (let t = 0; t < 60 && !q; t++) { const e = from(c, rnd() * TAU, SIZE[k].d * (1 + rnd() * 0.12)); if (flat(e, 2, 0.17) && dishes.every(p => gap(p, e) > 14 && Math.abs(Math.atan2(Math.sin(turn(c, p) - turn(c, e)), Math.cos(turn(c, p) - turn(c, e)))) > 0.9) && way(c, e, 0.19) && FIRES.every(f => Array.from({ length: 15 }, (_, i) => i / 14).every(t => gap(f, { x: c.x + (e.x - c.x) * t, z: c.z + (e.z - c.z) * t }) > 8))) q = e; } if (!q) return null; dishes.push({ ...q, min: SIZE[k].min, max: SIZE[k].max, show: SIZE[k].show }); }
-    let source = null; for (let t = 0; t < 40 && !source; t++) { const e = from(c, rnd() * TAU, 9.5); if (good(e, 0.2) && dishes.every(d => gap(d, e) > 8 && Array.from({ length: 12 }, (_, i) => i / 11).every(t => gap(e, { x: c.x + (d.x - c.x) * t, z: c.z + (d.z - c.z) * t }) > 6))) source = e; } if (!source) return null;
-    return { mound: c, source, dishes, clear: [[c.x, c.z, 6], [source.x, source.z, 5], ...dishes.map(d => [d.x, d.z, 4.5, 2.2]), ...dishes.flatMap(d => Array.from({ length: 8 }, (_, i) => [R1(c.x + (d.x - c.x) * (i + 1) / 9), R1(c.z + (d.z - c.z) * (i + 1) / 9), 3.2]))], solid: [[source.x, source.z, 0.8]] };
-  },
-  ring(c, o, rnd) {
-    const rr = 5 + o.n * 0.35; if (!flat(c, rr, 0.18)) return null; const stones = circle(c, o.n, rr), a = rnd() * TAU, tell = slab(c, a, 36 + rnd() * 10); tell.ry = R2(tell.ry + Math.PI); const f = from(tell, a, 1.9); tell.px = f.x; tell.pz = f.z;   // 石板は、輪に背を向ける
-    if (!flat(tell, 4, 0.2) || !way(c, tell, 0.42)) return null; return { stones, tell, seed: 1 + Math.floor(rnd() * 1e6), clear: [[c.x, c.z, rr + 4, rr + 1], [tell.x, tell.z, 6, 3.5]], solid: [...stones.map(s => [s.x, s.z, 0.6]), [tell.x, tell.z, 0.75]] };
-  },
-  plates(c, o, rnd) {
-    if (!good(c, 0.25)) return null; let plates = [];
-    if (o.co) { const e = from(c, rnd() * TAU, o.far); if (!good(e, 0.25) || !way(c, e, 0.45)) return null; plates = [c, e]; }
-    else for (let i = 0; i < o.n; i++) { let q = null; for (let t = 0; t < 60 && !q; t++) { const e = from(c, rnd() * TAU, 5 + rnd() * 15); if (good(e, 0.25) && plates.every(p => gap(p, e) > 9 && way(p, e, 0.4))) q = e; } if (!q) return null; plates.push(q); }
-    let best = 1e9; const walk = (at, left, d) => { if (!left.length) best = Math.min(best, d); for (const p of left) walk(p, left.filter(q => q !== p), d + (at ? gap(at, p) : 0)); }; if (!o.co) walk(null, plates, 0);   // いちばん短い回り方で、少し余裕がある長さ
-    return { plates, hold: o.co ? 0 : R1(best / 2.6 + 2.2), clear: plates.flatMap((p, i) => [[p.x, p.z, 3], ...(o.co ? [] : plates.slice(i + 1).flatMap(q => [0.25, 0.5, 0.75].map(t => [R1(p.x + (q.x - p.x) * t), R1(p.z + (q.z - p.z) * t), 2.5])))]), solid: [] };
-  },
-  echo(c, o, rnd) { if (!flat(c, 5, 0.18)) return null; const stones = circle(c, o.n, 4.2, rnd() * TAU); return { stones, rounds: o.rounds, seed: 1 + Math.floor(rnd() * 1e6), clear: [[c.x, c.z, 8, 5.5]], solid: [[c.x, c.z, 0.5], ...stones.map(s => [s.x, s.z, 0.45])] }; },
-  mirror(c, o, rnd) {
-    const s = 2.3, w = o.w; if (!flat(c, w * s * 0.72, 0.18)) return null;
-    for (let t = 0; t < 1500; t++) {                                                  // 鏡をでたらめに置き、「turns 枚以上さわらないと届かない」並びだけを採る
-      const at = pick(rnd, Array.from({ length: w * w }, (_, i) => i), o.n + 1), goal = at.pop(), row = Math.floor(rnd() * w), v0 = at.map(() => +(rnd() < 0.5)), m = { w, src: row, goal, at }; let least = 99, ways = 0;
-      for (let b = 0; b < 1 << o.n; b++) { const v = at.map((_, i) => b >> i & 1); if (reach(m, v)) { ways++; least = Math.min(least, v.filter((x, i) => x !== v0[i]).length); } }
-      if (least === o.turns && ways <= 1 << (o.n - 2)) { const cells = board(c, w, w, s); return { ...m, start: v0, s, clear: [[c.x, c.z, w * s * 0.72 + 3, w * s * 0.72 + 1]], solid: [...at.map(i => [cells[i].x, cells[i].z, 0.42]), [cells[goal].x, cells[goal].z, 0.5], [R2(cells[0].x - s), cells[row * w].z, 0.5]] }; }
-    } return null;
-  },
-  tiles(c, o, rnd) {
-    const w = o.w, s = 1.8; if (!flat(c, w * s * 0.72, 0.18)) return null; const hit = (v, i) => { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i % w + a, z = Math.floor(i / w) + b; if (x >= 0 && x < w && z >= 0 && z < w) v[z * w + x] ^= 1; } };
-    for (;;) { const v = new Array(w * w).fill(1), key = pick(rnd, v.map((_, i) => i), o.presses); key.forEach(i => hit(v, i)); if (v.filter(b => !b).length >= 3) return { w, s, start: v, answer: key, clear: [[c.x, c.z, w * s * 0.72 + 3, w * s * 0.72 + 1]], solid: [] }; }
-  },
-  stroke(c, o, rnd) {
-    const { w, h } = o, s = 1.7, big = Math.max(w, h) * s * 0.72; if (!flat(c, big, 0.18)) return null; const next = (i, on) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [i % w + a, Math.floor(i / w) + b]).filter(([x, z]) => x >= 0 && x < w && z >= 0 && z < h).map(([x, z]) => z * w + x).filter(k => on[k]);
-    for (let t = 0; t < 900; t++) {                                                   // 穴をあけて、始められる床が少ない形を採る（どこからでも解ける形は、つまらない）。なければ、だんだんゆるめる
-      const on = new Array(w * h).fill(1); for (const i of pick(rnd, on.map((_, i) => i), o.holes)) on[i] = 0; const total = on.filter(Boolean).length; let answer = null, starts = 0;
-      const go = (i, seen, path) => { if (path.length === total) { answer ||= [...path]; return true; } for (const k of next(i, on)) if (!seen.has(k)) { seen.add(k); path.push(k); const ok = go(k, seen, path); path.pop(); seen.delete(k); if (ok) return true; } return false; };
-      for (let i = 0; i < on.length; i++) { const edge = i % w === 0 || i % w === w - 1 || i < w || i >= w * (h - 1), had = answer; if (on[i] && go(i, new Set([i]), [i])) { starts++; if (!edge) answer = had; } } if (answer && starts <= total * (0.35 + t / 900)) return { w, h, s, on, answer, clear: [[c.x, c.z, big + 3, big + 1]], solid: [] };
-    } return null;
-  },
-  trail(c, o, rnd) {
-    if (!good(c, 0.25)) return null; const trails = [], a0 = rnd() * TAU;
-    for (let i = 0; i < o.n; i++) { let line = null;
-      for (let t = 0; t < 60 && !line; t++) { let a = a0 + i / o.n * TAU + (rnd() - 0.5) * 0.9, bend = (rnd() - 0.5) * 0.35, p = from(c, a, 3); const l = [p]; for (let k = 0; k < 7 + Math.floor(rnd() * 4) && p; k++) { if (rnd() < 0.4) bend = (rnd() - 0.5) * 0.5; a += bend; const e = from(p, a, 6); p = good(e, 0.3) && way(p, e, 0.42) && trails.every(q => q.every(u => gap(u, e) > 9)) ? e : null; if (p) l.push(p); } const end = p && from(p, a, 3.6); if (p && good(end, 0.3)) line = [...l, end]; }
-      if (!line) return null; trails.push(line); }
-    const real = Math.floor(rnd() * o.n); return { trails: trails.map(l => l.slice(0, -1)), ends: trails.map(l => l.at(-1)), real, clear: [[c.x, c.z, 3], ...trails.flat().map(p => [p.x, p.z, 2.6])], solid: [[c.x, c.z, 0.4]] };
-  },
-  count(c, o, rnd) {
-    if (!flat(c, 4, 0.2)) return null; const answer = [0, 1, 2].map(() => 2 + Math.floor(rnd() * (o.max - 1))), all = [], groups = answer.map(n => { const l = []; for (let t = 0; t < 400 && l.length < n; t++) { const e = from(c, rnd() * TAU, 9 + rnd() * 24); if (good(e, 0.32) && all.every(p => gap(p, e) > 4)) { l.push(e); all.push(e); } } return l; });
-    if (groups.some((g, i) => g.length < answer[i])) return null; const a = rnd() * TAU, dials = [-1, 0, 1].map(k => pt(c.x + Math.cos(a) * k * 2.4, c.z - Math.sin(a) * k * 2.4)); return { groups, answer, dials, ry: R2(a), clear: [[c.x, c.z, 6, 4], ...all.map(p => [p.x, p.z, 2])], solid: [...dials.map(p => [p.x, p.z, 0.45]), ...all.map(p => [p.x, p.z, 0.45])] };
-  },
-  scale(c, o, rnd) {
-    if (!flat(c, 6, 0.18)) return null;
-    for (let t = 0; t < 3000; t++) { const w = Array.from({ length: o.n }, () => 1 + Math.floor(rnd() * 9)), use = pick(rnd, w.map((_, i) => i), Math.max(2, Math.ceil(o.n / 2))), target = use.reduce((n, i) => n + w[i], 0); let ways = 0; for (let b = 1; b < 1 << o.n; b++) ways += w.reduce((n, v, i) => n + (b >> i & 1 ? v : 0), 0) === target;
-      if (ways <= 3 && target < 40 && !w.includes(target)) { const stones = circle(c, o.n, 6, rnd() * TAU).map((p, i) => ({ ...p, w: w[i] })); return { stones, target, answer: use, clear: [[c.x, c.z, 10, 7.5]], solid: [[c.x, c.z, 0.9]] }; } } return null;
-  },
-  star(c, o, rnd) {
-    const w = o.w, s = 2.3; if (!flat(c, 8.5, 0.18)) return null; const field = pt(c.x, c.z + 2.4), n = w * 3, key = pick(rnd, Array.from({ length: n - 1 }, (_, i) => i + 1), o.n).sort((a, b) => a - b), turned = o.turn % 2, W = turned ? 3 : w, stones = board(field, W, turned ? w : 3, s), tell = { ...pt(c.x, c.z - 5.6), px: R1(c.x), pz: R1(c.z - 7.4), ry: R2(Math.PI) };
-    // map[i]：石板の絵の i 番め（左上から右へ）の点が、地面のどの石か。石板の前（南）から北を見ると、左が +x・奥が +z。絵を右まわりに 90°×turn 回した並び。0 番の角が、高い石（目じるし）
-    const map = Array.from({ length: n }, (_, i) => { const x = i % w, z = Math.floor(i / w); return [(2 - z) * w + (w - 1 - x), (w - 1 - x) * 3 + z, z * w + x, x * 3 + (2 - z)][o.turn]; });
-    return { w, stones, map, key, tell, clear: [[c.x, c.z, 11, 8.5]], solid: [...stones.map(p => [p.x, p.z, 0.42]), [tell.x, tell.z, 0.75]] };
-  },
+const good = (p, max = 0.3) => Math.hypot(p.x, p.z) < HALF * 0.86 && gap(p, LAKE) > LAKE.r + 14 && slope(p.x, p.z) < max && shape(p.x, p.z) > 3
+  && shape(p.x, p.z) < 95;
+const way = (a, b, max = 0.5) => {
+  const n = Math.ceil(gap(a, b) / 2.5);
+  for (let i = 1; i <= n; i++) if (!good({ x: a.x + (b.x - a.x) * i / n, z: a.z + (b.z - a.z) * i / n }, max)) return false; return true;
 };
-// 光の通り道：左から row の行へ入り、鏡（0 は「／」、1 は「＼」）ではね返る。goal のマスに届けば true
-function reach(m, v) { let x = 0, z = m.src, dx = 1, dz = 0; for (let k = 0; k < 200; k++) { if (x < 0 || x >= m.w || z < 0 || z >= m.w) return false; const i = z * m.w + x; if (i === m.goal) return true; const n = m.at.indexOf(i); if (n >= 0) [dx, dz] = v[n] ? [dz, dx] : [-dz, -dx]; x += dx; z += dz; } return false; }
-
-// 初めの 3 つは、手で決めた場所
-const FIXED = {
-  relay: { x: 0, z: -548, bowls: [{ x: 30, z: -562 }, { x: 15, z: -522 }, { x: -22, z: -540 }, { x: -60, z: -560 }], time: 19 },
-  snow: { x: 12, z: -178, mound: { x: 12, z: -178 }, dishes: [{ x: -30, z: -186, min: 0.74, max: 9, show: 0.85 }, { x: 76, z: -146, min: 0.38, max: 0.7, show: 0.54 }] },
-  ring: { x: 400, z: 300, pillars: 1, stones: Array.from({ length: 9 }, (_, a) => ({ x: R2(400 + Math.sin(a / 9 * TAU) * 14), z: R2(300 + Math.cos(a / 9 * TAU) * 14) })), tell: { x: 352, z: 262, px: 349.9, pz: 260.1, ry: R2(Math.atan2(-2.1, -1.9)) }, seed: 4242 },
-};
-const parts = p => [p, ...(p.guard ? [p.guard] : []), ...['bowls', 'dishes', 'stones', 'plates', 'dials', 'ends'].flatMap(k => p[k] || []), ...(p.tell ? [p.tell] : []), ...(p.source ? [p.source] : []), ...(p.groups || []).flat(), ...(p.trails || []).flat()];
-const out = [], BIG = ['relay', 'trail', 'snow', 'ring', 'count', 'plates'];
-const order = LIST.map((_, i) => i).sort((a, b) => (LIST[b][4].fixed || 0) - (LIST[a][4].fixed || 0) || (BIG.indexOf(LIST[a][0]) + 99) % 99 - (BIG.indexOf(LIST[b][0]) + 99) % 99 || a - b);   // 場所をとるものから置く
-for (const id of order) {
-  const [kind, area, name, hint, o] = LIST[id], rnd = mulberry(id * 7919 + 11); let p = null, tries = 0;
-  if (o.fixed) { p = { ...FIXED[kind] }; p.clear = kind === 'relay' ? p.bowls.map(b => [b.x, b.z, 3]) : kind === 'snow' ? [[p.x, p.z, 5], ...p.dishes.map(d => [d.x, d.z, 4, 2.2])] : [[p.tell.x, p.tell.z, 6, 4]]; p.solid = kind === 'relay' ? p.bowls.map(b => [b.x, b.z, 0.42]) : kind === 'ring' ? [[p.tell.x, p.tell.z, 0.75]] : []; if (o.len) p.len = o.len; }
-  const t0 = performance.now(); while (!p) {
-    if (++tries > 60000) throw new Error(`${id} ${name} を置く場所がない`); const wide = 90 + Math.min(1, tries / 6000) * 330, a = rnd() * TAU, d = Math.sqrt(rnd()) * wide, c = pt(REGIONS[area].x + Math.sin(a) * d, REGIONS[area].z + Math.cos(a) * d); if (!good(c, 0.3) || out.some(q => gap(q, c) < 24)) continue;
-    const m = MAKE[kind](c, o, rnd); if (!m) continue; const q = { ...c, ...m };
-    if (o.len) q.len = o.len;
-    if (o.co && kind !== 'plates') { const r = Math.max(...parts(q).map(e => gap(q, e))); for (let t = 0; t < 60 && !q.guard; t++) { const g = from(c, rnd() * TAU, Math.min(r, 14) + 7 + rnd() * 5); if (good(g, 0.25) && way(c, g, 0.45) && parts(q).every(e => gap(e, g) > 5)) q.guard = g; } if (!q.guard) continue; q.clear.push([q.guard.x, q.guard.z, 3]); }
-    if (parts(q).some(e => !LAND[id3(e)] || FIRES.some(f => gap(f, e) < 13) || out.some(k => k.parts.some(u => gap(u, e) < 15)))) continue; p = q;
+// 浜のたき火から、歩いて行ける所
+const LAND = new Uint8Array(W * W), id3 = p => Math.round((p.z + HALF) / G) * W + Math.round((p.x + HALF) / G);
+{ const ok = n => {
+  const i = n % W, k = Math.floor(n / W);
+  return i > 1 && k > 1 && i < W - 2 && k < W - 2 && T[n] > 0.8 && Math.hypot(T[n + 1] - T[n - 1], T[n + W] - T[n - W]) < 0.62 * 2 * G;
+}; let list = [id3(FIRES[0])]; LAND[list[0]] = 1;
+  while (list.length) {
+    const next = [];
+    for (const n of list) for (const d of [1, -1, W, -W]) if (!LAND[n + d] && ok(n + d) && ok(n + d + 1) && ok(n + d - 1) && ok(n + d + W)
+      && ok(n + d - W)) { LAND[n + d] = 1; next.push(n + d); }
+    list = next;
   }
-  // 部品がいる謎の台（浜に近い側の、はずれ）と、もらえる謎で部品が出る所
-  for (const key of ['slot', 'drop']) if (CHAINS.some(c => c[key === 'slot' ? 1 : 0] === id)) { const big = Math.max(...parts(p).filter(e => gap(e, p) < 16).map(e => gap(p, e))), a0 = turn(p, FIRES[0]); for (let t = 0; t < 400 && !p[key]; t++) { const e = from(p, a0 + (t % 2 ? 1 : -1) * t * 0.05, big + 3 + rnd() * 3); if (good(e, 0.3) && LAND[id3(e)] && way(p, e, 0.5) && parts(p).every(q => gap(q, e) > 2.6)) p[key] = e; } if (!p[key]) throw new Error(`${name} の ${key} を置けない`); p.clear = [...p.clear, [p[key].x, p[key].z, 2.5]]; if (key === 'slot') p.solid = [...p.solid, [p.slot.x, p.slot.z, 0.4]]; }
-  if (NIGHT.includes(id)) p.night = 1; const need = CHAINS.find(c => c[1] === id); if (need) p.needs = need[2];
-  p.r = Math.ceil(Math.max(...parts(p).map(e => gap(p, e))) + 9); out.push({ id, kind, name, hint, ...(o.co && { co: 1 }), ...p, parts: parts(p) }); if (performance.now() - t0 > 1500) console.log(`  時間がかかった：${id} ${name}（${kind}）${tries} 回・${((performance.now() - t0) / 1000).toFixed(1)} 秒`);
+  }
+
+// ふさがっている所 [x, z, 半径]。置くたびに足す。own の付いた物は、その謎の物どうしでは見ない（near で別に見る）
+const taken = [], take = (p, r, own = -1) => {
+  taken.push({ x: p.x, z: p.z, r, own }); return p;
+}, clear = (p, r, own = -1) => taken.every(t => (own >= 0 && t.own === own) || gap(t, p) > t.r + r);
+/* 目あての向き a・長さ d に、いちばん近い置ける所。test で、ほかの条件を足す */
+function seek(c, a, [d0, d1], r, own, test = () => true, max = 0.22, what = '') {
+  let best = null, cost = 1e9;
+  for (let k = 0; k <= 60; k++) for (const s of k ? [1, -1] : [1]) for (let j = 0; j <= 8; j++) {
+    const e = from(c, a + s * k * Math.PI / 60, d0 + (d1 - d0) * j / 8), u = k / 60 + j * 0.03;
+    if (u < cost && LAND[id3(e)] && good(e, max) && clear(e, r, own) && test(e)) { best = e; cost = u; }
+  }
+  if (!best) throw new Error(`置く所がない：${what}`); return best;
 }
-out.sort((a, b) => a.id - b.id);
-const items = [...TOOLS.map(([kind, name, f, a, d]) => ({ kind, name, ...from(FIRES[f], a, d) })), ...CHAINS.map(([a, b, name]) => ({ kind: 'part', name, ...out[a].drop, from: a, to: b }))], decor = [], rd = mulberry(4649);
-for (let i = 0, t = 0; i < DECOR_N; t++) { if (t > 1e6) throw new Error('かざりを置けない'); const a = rd() * TAU, d = Math.sqrt(rd()) * HALF * 0.82, c = pt(Math.sin(a) * d, Math.cos(a) * d), kind = DECOR[i % DECOR.length]; if (!flat(c, 2, 0.24) || !LAND[id3(c)] || FIRES.some(f => gap(f, c) < 16) || decor.some(q => gap(q, c) < 70) || out.some(p => [...parts(p), p.slot, p.drop].some(e => e && gap(e, c) < 20))) continue; const g = { kind, ...c, ry: R2(rd() * TAU), seed: Math.floor(rd() * 9) }; if (kind === 'prints') { let q = c, h = g.ry; g.path = [c]; for (let k = 0; k < 9; k++) { h += (rd() - 0.5) * 0.9; const e = from(q, h, 4); if (!good(e, 0.3)) break; g.path.push(q = e); } if (g.path.length < 6) continue; } decor.push(g); i++; }
-for (const p of out) delete p.parts;
-fs.writeFileSync(new URL('../apps/gallery/adventure2-list.js', import.meta.url), `/* もふもふ冒険 2 の謎の一覧。tools/place-adventure2.mjs が書く（手で直さない）。id はセーブに残る番号 */\nexport const LIST = [\n${out.map(p => '  ' + JSON.stringify(p)).join(',\n')},\n];\n/* 持ち運ぶ道具：はじめの場所。part は、from の謎を解くと出てきて、to の謎にはめる */\nexport const ITEMS = [\n${items.map(p => '  ' + JSON.stringify(p)).join(',\n')},\n];\n/* 謎と関係のない仕掛け */\nexport const DECOR = [\n${decor.map(p => '  ' + JSON.stringify(p)).join(',\n')},\n];\n`);
-console.log(`道具 ${items.length}・かざり ${decor.length}／謎 ${out.length} 個（2 人以上用 ${out.filter(p => p.co).length}）／` + REGIONS.map((g, i) => `${g.name} ${out.filter(p => REGIONS.reduce((a, b) => gap(a, p) < gap(b, p) ? a : b) === g).length}`).join('・'));
+
+// wall：石板（幅 2.9 m）
+const LISTED = [], add = (p, x, z, r, flat) => p.clear.push(flat ? [R1(x), R1(z), r, flat] : [R1(x), R1(z), r]),
+  solid = (p, e, r) => p.solid.push([e.x, e.z, r]),
+  wall = (p, e, ry) => { for (const s of [-1, 1]) solid(p, from(e, ry + Math.PI / 2, s * 0.8), 0.68); };
+const decor = DECOR.map(([kind, x, z, ry, seed]) => ({ kind, x, z, ry, seed }));
+LIST.forEach(([kind, area, name, diff, of, co, x, z], id) => {
+  const size = { ...SIZE[kind], ...REACH[id] },
+    first = id === 61 ? decor.find(d => d.kind === 'bell') : id === 62 ? decor.find(d => d.kind === 'slab') : { x, z };
+  LISTED.push({ id, kind, name, area, diff, of, ...(co && { co: 1 }), x: first.x, z: first.z, r: size.r, ...(kind === 'relay' || kind === 'grand' ? { open: 1 } : {}), ...(id === 2 && { pillars: 1 }), size, clear: [], solid: [] });
+});
+for (const p of LISTED) if (![2, 61, 62].includes(p.id)) take(p, p.kind === 'relay' ? 5 : p.id === 60 ? 40 : p.r, p.id);
+// 後ろは、始める時に立つ所 for (const [j, g] of REGIONS.entries()) if (j && j !== 5) for (const s of [-1, 1]) take({ x: g.x + s * 2.6, z: g.z }, 1);
+FIRES.forEach((f, j) => { take(f, 3.5, 200 + j); take({ x: f.x + 1.5, z: f.z - 3 }, 1.1); });
+for (const t of TOOLS) take({ x: t[2], z: t[3] }, 1.45);
+
+// 地域の石（id 64〜70）：たき火から 7〜10 m。丸太：たき火の横。スコップ：たき火 1・2・6 のそば（番号は道具の最後）
+const STONES = FIRES.map((f, j) => {
+  const c = seek(
+    f, [1.7, 1.7, 1.7, -3, 1.7, 0, -1.7][j], [7, 10], 3.2, -1, e => LISTED.every(p => p.open || p.id === 2 || gap(p, e) > p.r + 9), 0.45,
+    REGIONS[j].name + 'の石'
+  );
+  take(c, 4);
+  return {
+    id: 64 + j, kind: 'word', name: '地域の石', area: j, diff: 0, of: 1, ...c, r: 3.6, commit: { ...c }, clear: [[c.x, c.z, 5.5, 4.2]],
+    solid: [[c.x, c.z, 0.42]]
+  };
+});
+const LOGS = FIRES.map((f, j) => {
+  const c = seek(f, 1.9, [2.5, 2.7], 0.8, 200 + j, undefined, 0.6, '丸太'); return take({ ...c, ry: R2(Math.atan2(f.x - c.x, f.z - c.z)) }, 0.8);
+});
+const SPADES = [1, 2, 6].map(j => {
+  const c = seek(FIRES[j], Math.atan2(4, 3), [4.6, 5.6], 0.8, 200 + j, undefined, 0.3, 'スコップ'); take(c, 0.8); return ['shovel', 'スコップ', c.x, c.z];
+});
+take(LISTED[2], 15, 2);                                                               // 石の輪は、たき火をかこんでいる。輪の中の物を置いてから、ふさぐ
+
+// 盤のふちに立つ物：柱・はじめからの石・決め石・台・部品の出る所・石板
+for (const p of LISTED) {
+  const { size, id, kind } = p, rim = size.rim ?? p.r + 1.4, own = [], put = (key, e, r = 0.42) => {
+    own.push(e); if (r) solid(p, e, r); take(e, 1, id); p[key] = e; return e;
+  }, apart = d => e => own.every(o => gap(o, e) > d);
+  if (id === 61 || id === 62) continue; if (id === 63) { add(p, p.x, p.z, 9, 7); continue; }
+  if (kind === 'relay') add(p, p.x, p.z, 5, 3); else if (kind === 'trail') add(p, p.x, p.z, p.r + 1.5); else if (id === 2) add(p, p.x, p.z, 18);
+  else if (id !== 60) add(p, p.x, p.z, p.r + 3, p.r + 1.5);
+  put('post', { ...from(p, SE, rim), ry: R2(S) });
+  if (kind !== 'trail') put('reset', from(p, SW, rim)); if (size.south) put('commit', from(p, S, size.south)); if (id === 60) put('commit', from(p, S, rim));
+  const slabs = [], slab = (e, ry) => {
+    slabs.push({ key: String(slabs.length), x: e.x, z: e.z, ry: R2(ry), ...((f => ({ px: f.x, pz: f.z }))(from(e, ry, 2.1))) }); own.push(e);
+    wall(p, e, ry); take(e, 2, id);
+  };
+  const board = (d, a = S - 0.4, ry = S) => { const e = from(p, a, d); slab(e, ry); if (kind === 'trail') add(p, e.x, e.z, 3.5, 2.6); else add(p, e.x, e.z, 3.5); };
+  if (kind === 'trail') board(p.r + 2); if (id === 56) board(13.6); if (kind === 'scale') board(10, S - 1.35); if (kind === 'echo' && !p.co) board(7.2, 0);
+  // 輪に背を向ける：裏へ回って読む
+  if (kind === 'ring' && !p.co) for (let i = 0; i < 4; i++) {
+    const e = seek(
+      p, 0.5 + i * Math.PI / 2, id === 2 ? [23, 32] : [15, 24], 4.5, -1, e => way(p, e) && slabs.every(o => gap(o, e) > 13), 0.22,
+      `${name(p)} 石板 ${i}`
+    );
+    slab(e, Math.atan2(e.x - p.x, e.z - p.z)); add(p, e.x, e.z, 4, 2.8);
+  }
+  if (slabs.length) p.slabs = slabs;
+  const chain = CHAINS.find(c => c[1] === id), gift = CHAINS.some(c => c[0] === id);
+  if (chain) { put('slot', seek(p, SE + 0.35, [rim, rim + 1.2], 1, id, apart(2.4), 0.35, `${name(p)} 台`), 0.4); p.slot.mark = MARKS[CHAINS.indexOf(chain)]; p.needs = chain[2]; }
+  if (gift) {
+    const [x, z] = DROPS[id] || [], old = x != null && pt(x, z),
+      e = old && apart(1.8)(old) && (gap(old, p) > p.r + 0.8 || p.open) ? old : seek(
+        p, SE - 0.4, [rim + 0.4, rim + 3], 1, id, apart(2), 0.35, `${name(p)} 部品`
+      );
+    take(e, 1, id); own.push(e); p.drop = e; add(p, e.x, e.z, 2.5); if (old && e !== old) console.log(`  ${name(p)}：部品の出る所を動かした`);
+  }
+}
+function name(p) { return `${p.id} ${p.name}`; }
+// 見る石 { key, x, z, ry, sx, sz }：立つ所と、その前の石板（盤と反対がわ。ry は石板の向き）。盤から 16〜40 m、2 つは 24 m 以上はなす
+const far = ([a, b], id) => a.cost + b.cost + (id === 24 ? 0 : gap(a, b) * 0.05);      // 1 人の時は行き来するので、2 つの間も短いほどよい（24 は、近づけると岬ののろしの坂が変わり、火の秒が合わなくなる）
+const height = (e, up) => shape(e.x, e.z) + up, blocked = (a, b) => {
+  const A = height(a, 1.5), B = height(b, 1.2), n = Math.ceil(gap(a, b)); let top = -9;
+  for (let i = 1; i < n; i++) top = Math.max(top, shape(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n) - (A + (B - A) * i / n)); return top;
+};
+// 火の謎の皿や穴は、盤の外に散らばっている：見る石を、そこから 4.7 m（下の 5.5 − 0.8）の中に置かない
+for (const p of LISTED) for (const st of relay[p.id] || []) for (const c of [...st.src, ...st.at, ...(st.hole || []), ...(st.wind?.wall || []), ...(st.rail?.path || []), st.pot, st.cold]) if (c) take({ x: p.x + c[0], z: p.z + c[1] }, -0.8);
+for (const p of LISTED) if (EYES[p.id]) {
+  const near0 = Math.max(16, p.r + 8), hide = HIDDEN.includes(p.id), list = []; p.eyes = [];
+  for (let a = 0; a < 72; a++) for (let d = near0; d <= 40; d += 2) {
+    const e = from(p, a / 72 * TAU, d);
+    if (LAND[id3(e)] && good(e, 0.2) && clear(e, 5.5)
+      && way(p, e, 0.5)) list.push({ ...e, a: a / 72 * TAU, cost: hide ? -Math.min(3, blocked(e, p)) - d / 40 : Math.abs(d - near0 - 4) / 10 + slope(e.x, e.z) * 3 });
+  }
+  list.sort((a, b) => a.cost - b.cost);
+  const pair = EYES[p.id].length === 1 ? [list[0]]
+    : list.flatMap((a, i) => list.slice(i + 1).filter(b => gap(a, b) > 26).map(b => [a, b])).reduce((s, t) => far(t, p.id) < far(s, p.id) ? t : s);
+  if (!pair?.[0]) throw new Error(`見る石を置けない：${name(p)}`);
+  pair.forEach((e, i) => {
+    const s = from(e, e.a, 2.3), big = p.kind === 'echo';
+    p.eyes.push({ key: 'ab'[i], x: e.x, z: e.z, ry: R2(Math.atan2(e.x - s.x, e.z - s.z)), sx: s.x, sz: s.z }); wall(p, s, e.a);
+    add(p, e.x, e.z, big ? 7 : 5.5, big ? 5.5 : 4); take(e, 6, -1);
+  });
+  if (hide) console.log(`  ${name(p)}：見る石 ${pair.map(e => `${gap(e, p).toFixed(0)} m・地面が視線より ${blocked(e, p).toFixed(1)} m 高い`).join('／')}`);
+}
+// 足あと（かざり）：でたらめに曲がりながら 9 歩。謎の盤や石は通らない
+const rd = mulberry(4649);
+for (const d of decor) if (d.kind === 'prints') for (;;) {
+  let q = pt(d.x, d.z), h = d.ry; d.path = [q];
+  for (let k = 0; k < 9; k++) { h += (rd() - 0.5) * 0.9; const e = from(q, h, 4); if (!good(e, 0.3) || !clear(e, 3)) break; d.path.push(q = e); }
+  if (d.path.length > 5) break; d.ry = R2(rd() * TAU);
+}
+
+// 44 番は、どのたき火のスコップからも遠い（歩いて 94 秒）ので、野原のふちにも 1 本。木と岩のない所（p.r + 1.5 まで）に置く
+{ const p = LISTED[44], e = seek(p, SE + 0.2, [p.r + 1.15, p.r + 1.4], 0.8, 44, e => gap(e, p.post) > 2, 0.35, '44 のスコップ'); SPADES.push(['shovel', 'スコップ', e.x, e.z]); }
+const items = [...TOOLS, ...CHAINS, ...SPADES].map(t => typeof t[0] === 'string' ? { kind: t[0], name: t[1], x: t[2], z: t[3] }
+  : { kind: 'part', name: t[2], ...LISTED[t[0]].drop, from: t[0], to: t[1], mark: MARKS[CHAINS.indexOf(t)], ...(t[3] && { sleep: t.slice(3) }) });
+for (const p of LISTED) delete p.size;
+const lines = l => `[\n${l.map(p => '  ' + JSON.stringify(p)).join(',\n')},\n];\n`;
+fs.writeFileSync(new URL('../apps/gallery/adventure2-list.js', import.meta.url), `/* もふもふ冒険 2 の場所の一覧。tools/place-adventure2.mjs が書く（手で直さない）。id はセーブに残る番号。単位は m、+x が西・+z が北、ry は 0 が北向き
+   LIST  謎 0〜63：area 地域（-1 は島全体）／diff 難しさ／of 段の数／co 2 人用／r 盤の半径／open 盤がない（広い場所に散らばる）／post 柱／reset はじめからの石／commit 決め石
+         slabs 石板 { key, x, z, ry, px, pz：読む人の立つ所 }／eyes 見る石 { key, x, z：立つ所, ry, sx, sz：石板 }／slot 台 { x, z, mark：ほった記号 }／drop 部品の出る所／needs いる部品
+         clear 木や岩を置かない所 [x, z, 半径, 平らにする半径]／solid ぶつかる円 [x, z, 半径] */
+export const LIST = ${lines(LISTED)}/* 地域の石 64〜70（浜・森・湖・山・谷・丘・岬） */\nexport const STONES = ${lines(STONES)}/* たき火の横の丸太 */\nexport const LOGS = ${lines(LOGS)}/* 持ち運ぶ道具：はじめの場所。part は、from の謎を解くと出てきて、to の謎にはめる。sleep は、ねむり方（ice 氷づけ・mute だまっている・fog 曇っている） */\nexport const ITEMS = ${lines(items)}/* 謎と関係のない仕掛け */\nexport const DECOR = ${lines(decor)}`);
+console.log(`謎 ${LISTED.length}（2 人用 ${LISTED.filter(p => p.co).length}）・地域の石 ${STONES.length}・道具 ${items.length}・かざり ${decor.length}`);

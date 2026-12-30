@@ -1,10 +1,12 @@
-// もふもふ冒険 2 の島を、描画なしで検査する：場所から場所へ歩いて行ける・急な坂は登れない・海へ落ちない・遅い端末のコマ数でも同じ。
+// もふもふ冒険 2 の島を、描画なしで検査する：場所から場所へ歩いて行ける・急な坂は登れない・海へ落ちない・遅い端末のコマ数でも同じ・謎の盤が平らで、何とも重ならず、柱と石板へ歩いて行ける。
 // 使い方：node tools/test-adventure2.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { build } from './build-adventure2.mjs';
-import { openIsland, makePlayer, REGIONS, STEEP, HALF, LAKE, SUN, N } from '../apps/gallery/adventure2-world.js';
+import { openIsland, makePlayer, REGIONS, FIRES, STEEP, HALF, LAKE, SUN, N } from '../apps/gallery/adventure2-world.js';
+import { LIST, STONES, LOGS, ITEMS, DECOR } from '../apps/gallery/adventure2-list.js';
+import { bot, reached, BOARD } from './adv2/walk.mjs';
 
 const raw = gunzipSync(fs.readFileSync(new URL('../apps/gallery/adventure2-island.bin', import.meta.url)));
 assert(raw.equals(build()), '島のファイルが古い：node tools/build-adventure2.mjs で作りなおす');
@@ -62,3 +64,28 @@ for (let a = 0; a < 16; a++) { const p = makePlayer(w); for (let t = 0; t < 60 *
 // 氷の上はすべる
 const s = makePlayer(w); s.warp(LAKE.x, LAKE.z); assert(w.iceAt(s.x, s.z)); for (let t = 0; t < 120; t++) s.step(1 / 60, 1, 0); const x0 = s.x; for (let t = 0; t < 60; t++) s.step(1 / 60, 0, 0); assert(s.x - x0 > 0.8, '氷ですべらない');
 console.log(`急な坂 ${tried} か所・海・氷：ok`);
+
+// ── 謎の場所 ──
+const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), all = [...LIST, ...STONES], tag = p => `${p.id} ${p.name}`, ok2 = (list, what) => assert.equal(list.length, 0, what + '：' + list.join('／'));
+assert(LIST.length === 64 && all.every((p, i) => p.id === i)); assert.deepEqual([64, 65, 66, 67, 68, 69, 70].map(i => all[i].area), [0, 1, 2, 3, 4, 5, 6]); assert.equal(new Set(LIST.map(p => p.name)).size, 64); assert.deepEqual(LIST.reduce((n, p) => (p.id < 60 && n[p.area]++, n), [0, 0, 0, 0, 0, 0, 0]), [11, 11, 10, 4, 6, 9, 9]); assert.deepEqual(LIST.filter(p => BOARD[p.kind][p.id] && p.of !== BOARD[p.kind][p.id].length).map(tag), [], '一覧の段の数が、盤とちがう');
+assert.deepEqual(ITEMS.map(t => t.kind[0]).join(''), 'llllss' + 'p'.repeat(10) + 'ssss'); assert.deepEqual(ITEMS.filter(t => t.kind === 'part').map(t => [t.from, t.to].join()), ['3,27', '15,31', '20,22', '40,46', '41,56', '50,12', '35,37', '26,17', '43,57', '47,54']);
+const boards = all.filter(p => !p.open), uneven = []; let worst = 0;                  // 盤：平らで、木・岩・ほかの盤と重ならない
+for (const p of boards) {
+  const y = w.heightAt(p.x, p.z); let lo = 1e9, hi = -1e9; for (let a = 0; a < 32; a++) for (let k = 0; k <= 8; k++) { const h = w.heightAt(p.x + Math.cos(a / 16 * Math.PI) * p.r * k / 8, p.z + Math.sin(a / 16 * Math.PI) * p.r * k / 8); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+  if (p.kind !== 'trail') { worst = Math.max(worst, hi - lo); if (hi - lo > 0.15) uneven.push(`${tag(p)} ${(hi - lo).toFixed(2)}m`); } else if (hi - lo > 9 || lo < 1) uneven.push(tag(p) + ' 野原');
+  for (let n = 0; n < w.trees.length; n += 5) if (Math.hypot(w.trees[n] - p.x, w.trees[n + 2] - p.z) < p.r + 0.8) uneven.push(tag(p) + ' に木'); for (let n = 0; n < w.rocks.length; n += 5) if (Math.hypot(w.rocks[n] - p.x, w.rocks[n + 2] - p.z) < p.r + w.rocks[n + 3]) uneven.push(tag(p) + ' に岩');
+}
+ok2(uneven, '盤が平らでない・木や岩がある'); ok2(boards.flatMap((a, i) => boards.slice(i + 1).filter(b => near(a, b) < a.r + b.r + 2 && ![a.id, b.id].every(n => n === 2 || n === 69)).map(b => `${tag(a)} と ${tag(b)}`)), '盤どうしが近い');
+// 立っている物・置いてある物：おたがいに 1.2 m 以上はなれ、ほかの謎の盤には入らない
+const things = [...all.flatMap(p => [['柱', p.post], ['はじめから', p.reset], ['決め石', p.commit], ['台', p.slot], ['部品', p.drop], ...(p.slabs || []).map(s => ['石板' + s.key, s, 1.4]), ...(p.eyes || []).flatMap(e => [['見る石' + e.key, e, 0.2], ['石板' + e.key, { x: e.sx, z: e.sz }, 1.4]])].filter(t => t[1]).map(([n, at, r = 0.6]) => ({ n: tag(p) + ' ' + n, id: p.id, x: at.x, z: at.z, r }))),
+  ...FIRES.map((f, i) => ({ n: 'たき火' + i, id: i === 5 ? 2 : -1, x: f.x, z: f.z, r: 0.8 })), ...LOGS.map((l, i) => ({ n: '丸太' + i, id: i === 5 ? 2 : -1, x: l.x, z: l.z, r: 0.8 })), ...ITEMS.filter(t => t.kind !== 'part').map((t, i) => ({ n: t.name + i, id: near(t, LIST[2]) < 15 ? 2 : -1, x: t.x, z: t.z, r: 0.3 })), ...DECOR.map((d, i) => ({ n: 'かざり' + d.kind + i, id: -1, x: d.x, z: d.z, r: 0.8 }))];
+ok2(things.flatMap((a, i) => things.slice(i + 1).filter(b => near(a, b) < a.r + b.r + 0.6).map(b => `${a.n} と ${b.n}（${near(a, b).toFixed(1)}m）`)), '石が近すぎる');
+ok2(things.flatMap(t => boards.filter(p => p.id !== t.id && !(p.id === 2 && t.id === 69) && near(p, t) < p.r + 1).map(p => `${t.n} が ${tag(p)}`)), 'ほかの謎の盤の中');
+ok2(DECOR.flatMap((d, i) => (d.path || [d]).flatMap(q => boards.filter(p => near(p, q) < p.r + 2).map(p => `かざり${d.kind}${i} が ${tag(p)}`))), 'かざりが盤の上'); ok2(LIST.filter(p => p.eyes).filter(p => p.eyes.some(e => near(e, p) < 16 || near(e, p) > 40.2) || (p.eyes[1] && near(...p.eyes) < 24)).map(tag), '見る石の長さ');
+// いちばん近いたき火から、盤のそば・柱・石板・見る石・部品・スコップまで、本物の体で歩いて行ける
+let legs = 0, longest = 0; const lost = [];                                               // 63 は、まん中が石の炉なので、その手前まで
+for (const p of all) {
+  if (p.id === 61 || p.id === 62) continue; if (!reached(p) && p.id !== 60) { lost.push(tag(p) + ' は、歩いて行けない'); continue; } const f = FIRES.reduce((a, b) => near(a, p) < near(b, p) ? a : b), a = bot({ x: f.x + 1.5, z: f.z - 3 }, { dt: 1 / 30 });
+  for (const at of [p.post || { x: p.x, z: p.z - (p.id === 63 ? 2 : 0) }, ...(p.slabs || []).map(s => ({ x: s.px, z: s.pz })), ...(p.eyes || []), p.slot, p.drop].filter(Boolean)) { try { const t = a.t; a.go(at, 1.1); legs++; longest = Math.max(longest, a.t - t); } catch (e) { lost.push(`${tag(p)}：${e.message}`); } }
+}
+ok2(lost, '歩いて行けない'); console.log(`謎の場所：盤 ${boards.length} 面の高低差は ${(worst * 100).toFixed(0)}cm まで・石 ${things.length} 個・歩いた道 ${legs} 本（長くて ${longest.toFixed(0)} 秒）：ok`);

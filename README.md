@@ -380,13 +380,15 @@ HTML/CSS/JSを配信する構成なのでGitHub Pagesへ配置可能です。[Gi
 
 ### もふもふと名もなき雪の島（もとの名前「もふもふ冒険 2」。2026-12-30、v4.33）
 
-ミニゲームの一覧から入る（v4.36〜）、雪の島のオープンワールド謎解き（`apps/gallery/adventure2.html`）。1.5km四方の島を1〜4人で歩き、謎60個（1人用40・2人以上用20、12種類）を解きます。今までの「冒険」はそのまま残しています。
+ミニゲームの一覧から入る（v4.36〜）、雪の島のオープンワールド謎解き（`apps/gallery/adventure2.html`）。1.5km四方の島を1〜4人で歩き、謎60個（1人用40・2人用20、12種類。どれも1人でも解けます）と、地域の石7つ・大きな謎4つを解きます。今までの「冒険」はそのまま残しています。
+
+v5.00 で、謎を全部作り直しました（1つの謎は、3〜5の段でできている）。手帳・ヒント・終わりの場面があり、前のセーブの「解いた」印は、そのまま使えます。
 
 - 謎・道具・かざりの一覧は `adventure2-list.js`。`tools/place-adventure2.mjs` が書くので、手で直しません。謎の `id` はセーブに残る番号なので、並べかえ・削除はせず、最後に足します（64個まで）。
-- ルールは `adventure2-quest.js`（描画も通信も含まない）、見た目は `adventure2-props.js`、景色と昼夜は `adventure2-scene.js`、島の形は計算ずみの `adventure2-island.bin`。
-- 場所や形を変えたら：`node tools/place-adventure2.mjs` → `node tools/build-adventure2.mjs` → `node tools/test-adventure2.mjs` と `node tools/test-adventure2-quest.mjs`（自動操縦が60個を歩いて解き、部品を運び、2台の端末でそろうかも見る）。
-- セーブは端末の中（localStorage `adventure2:saves`）に10個。自動で保存し、引き継ぎコードで別の端末へ移せます。
-- 部屋は1つ・4人まで。通信は `museum-room.js` を `setup("adventure2/room", 4)` で使います。位置は1秒に5回まで、謎は変わったときだけ送ります。
+- 共通のルールは `adventure2-quest.js`（描画も通信も含まない）、共通の見た目は `adventure2-props.js` と `adventure2-parts.js`。種類（relay・snow・ring・plates・echo・mirror・tiles・stroke・trail・count・scale・star・grand・word）ごとに、規則 `adventure2-k-*.js`・盤 `adventure2-b-*.js`・見た目 `adventure2-look-*.js`。盤は `tools/adv2/<種類>.mjs` が作るので、手で直しません（作り方は `tools/adv2/README.md`）。手帳とヒントは `adventure2-notes.js`、道具は `adventure2-things.js`、音は `adventure2-sound.js`、題と終わりの絵は `adventure2-ending.js`、景色と昼夜は `adventure2-scene.js`、島の形は計算ずみの `adventure2-island.bin`。
+- 場所や形を変えたら：`node tools/place-adventure2.mjs` → `node tools/build-adventure2.mjs` → `node tools/test-adventure2.mjs` と `node tools/test-adventure2-quest.mjs`（自動操縦が全部の謎を歩いて解き、部品を運び、2台の端末でそろうかも見る）。共通の規則は `tools/test-adventure2-base.mjs`、セーブは `tools/test-adventure2-save.mjs`、道具は `tools/test-adventure2-things.mjs`、13 の皿の列と 18 の 3 人目は `tools/test-adventure2-stand.mjs`。
+- セーブは端末の中（localStorage `adventure2:saves5`）に10個。はじめの1回だけ、v4 の入れ物 `adventure2:saves` から読みます（v4 の入れ物は、書きかえない）。自動で保存し、引き継ぎコード（20文字。v4 の18文字も読める）で別の端末へ移せます。
+- 部屋は1つ・4人まで。通信は `museum-room.js` を `setup("adventure2/v5", 4)` で使います。位置は1秒に5回まで、謎は変わったときだけ送ります。
 
 v4.34で、スマホの2つの不具合を直しました。(1) ギャラリーの写真を大きく見る画面の「この写真を削除」が、閉じている間も透明なまま画面の下に残り、「冒険 2」のタップを横取りしていた。(2) 冒険 2 のはじめの画面で「きがえ」を押すと、きがえの画面が裏に開いていた。
 
