@@ -371,6 +371,43 @@ for (const type of ['manual','discord']) {
   assert.equal(await loadPlayer(env,'999'),null);
   await assert.rejects(()=>loadPlayer(env,'888'),error=>error.status===403);
 }
+// Records beyond the newest five: exchange again for real, then delete. Never delete on an unfinished run.
+{
+  let mode='down';
+  const f=fixture({
+    loadTargets:async(_env,code)=>{if(mode==='down')throw Error('offline');return structuredClone(f.players).map(p=>f.history.some(h=>h[0]===code&&h[1]===p.fid)?{...p,status:'skipped'}:p);},
+    redeemPlayer:async(_env,code,p)=>{
+      f.exchanges.push([code,p.fid]);if(mode==='lost'&&p.fid==='456')throw Error('timeout');
+      return globalThis.WOS_REDEEM_PROTOCOL.interpret({err_code:p.fid==='456'?{first:40017,busy:40004,wrong:40020}[mode]||20000:20000});
+    }});
+  const tickCron=()=>f.queue.fetch(new Request('https://test/tick',{method:'POST'}));
+  const codes=()=>f.queue.rows('SELECT code FROM gift_codes ORDER BY rowid').map(r=>r.code);
+  const waited=code=>{const job=f.queue.get(code);job.finished_at-=6*60*60*1000;f.queue.save(job);};
+  mode='first';for(let i=1;i<=7;i++){await f.queue.submit('KEEP'+i,{type:'discord'});await f.drain();}
+  f.players.push({fid:'789',kid:'2856',name:'New',status:'pending',attempts:0});
+  const listed=async()=>(await (await f.queue.fetch(new Request('https://test/jobs'))).json()).jobs.map(j=>j.code);
+  assert.deepEqual(await listed(),['KEEP7','KEEP6','KEEP5','KEEP4','KEEP3']);
+  for(const next of ['down','busy','lost']){
+    mode=next;await tickCron();assert.equal(f.queue.get('KEEP1').status,'pending');await f.drain();
+    assert.equal(f.queue.get('KEEP1').status,'failed',next+' keeps the record');
+    f.queue.sql.exec("UPDATE gift_codes SET status='completed' WHERE code='KEEP2'");
+    const before=f.queue.get('KEEP1').attempt;const hold=f.queue.get('KEEP2');hold.source={type:'cleanup'};hold.finished_at=Date.now();f.queue.save(hold);
+    await tickCron();assert.equal(f.queue.get('KEEP1').attempt,before,'wait six hours before the next try');waited('KEEP1');
+  }
+  mode='ok';f.exchanges.length=0;await tickCron();
+  await f.queue.fetch(new Request('https://test/cancel',{method:'POST',body:'{"code":"KEEP1"}'}));await f.drain();
+  assert.equal(f.queue.get('KEEP1').status,'cancelled');assert.equal(f.exchanges.length,0);waited('KEEP1');
+  await tickCron();await f.drain();
+  assert.deepEqual(f.exchanges,[['KEEP1','456']],'recorded players are skipped, everyone else is really exchanged');
+  assert.deepEqual(codes(),['KEEP2','KEEP3','KEEP4','KEEP5','KEEP6','KEEP7']);
+  waited('KEEP2');mode='wrong';f.exchanges.length=0;await tickCron();
+  await f.queue.submit('KEEP8',{type:'manual'});await f.drain();
+  assert.deepEqual(f.exchanges.filter(e=>e[0]==='KEEP2'),[['KEEP2','456'],['KEEP2','789']]);
+  assert.deepEqual(codes(),['KEEP3','KEEP4','KEEP5','KEEP6','KEEP7','KEEP8'],'a wrong ID is final and does not block deletion');
+  await tickCron();await f.drain();assert.deepEqual(codes(),['KEEP4','KEEP5','KEEP6','KEEP7','KEEP8']);
+  f.exchanges.length=0;await tickCron();await f.drain();assert.equal(f.exchanges.length,0);assert.equal(codes().length,5);
+  assert.equal(f.notifications.length,0,'cleanup never posts to Discord');
+}
 // Fail the test if any later test accidentally attempts an unmocked external call.
 globalThis.fetch=async()=>{throw Error('Unexpected network request');};
 console.log('PASS automation: real SQLite uniqueness, manual/Discord shared queue, skip history, retry limit, cancellation, crash recovery, persistence failures, extraction, watermark, secret and signed Firebase token authentication');

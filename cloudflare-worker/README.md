@@ -4,6 +4,13 @@ Cloudflare Workers用の固定中継です。送信先はCentury Games公式交�
 
 Cloudflare上のWorker名：`des-giftcode-proxy`
 
+## 2026-12-31 修正
+
+- 一括交換の記録（`gift_codes`）は新しい5件だけ残します。6件目より古い記録は、毎分のCronが古い順に1件ずつ、実際の一括交換をもう一度行ってから消します。ほかの交換が動いている間は始めません。
+- 再交換は通常の一括交換と同じです。`redeemHistory` に記録済みの人は飛ばし、失敗・未確認・条件未達だった人と新規登録者へ送ります。Discordへの通知はしません。
+- 全員の結果が確定したときだけ消します（ID・王国違いなど、送り直しても変わらない失敗は確定に含む）。混雑・結果未確認・中止・通信障害が残る場合は消さず、6時間後にやり直します。
+- `redeemHistory`（誰が受け取ったか）は消しません。二重交換を防ぐ判定に使います。
+
 ## 2026-11-04 修正
 
 - 失敗分の再実行は、保存済みの対象者を現在のFirestore登録一覧・成功履歴と照合します。削除済みの人は `removed`（登録削除のため未実行）とし、送信・成功件数・失敗件数・未確認件数には含めません。過去の交換結果は保持し、登録削除の人数を別表示します。
@@ -61,7 +68,7 @@ Botによる約1分間隔の公式REST API読込 → コード抽出 → 共通�
 
 - `POST /api/gift-code/redeem`：外部連携用。`Authorization: Bearer <GIFT_CODE_API_SECRET>`、本文 `{"code":"ABC123"}`。同じコードは既存ジョブを返すだけで再実行しません。
 - `POST /api/gift-code/manual`：手動ボタン用。Firebase IDトークンの署名・期限・発行元・プロジェクトを検証。
-- `GET /api/gift-code/jobs?code=ABC123`：同じ認証で進捗・個別結果取得。code省略で最新20件。
+- `GET /api/gift-code/jobs?code=ABC123`：同じ認証で進捗・個別結果取得。code省略で最新5件。
 - `POST /api/gift-code/cancel`：同じ認証で中止要求。
 - 内蔵Discord読込は同じWorker内から共通キューへ直接登録。秘密付きHTTP呼出しは外部Botを使う場合に使用します。
 - CORSは認証の代替ではありません。外部連携APIはシークレット必須です。

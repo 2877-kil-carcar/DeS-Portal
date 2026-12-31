@@ -12,6 +12,8 @@ const finishedPlayer = new Set(['done', 'skipped', 'failed', 'unknown', 'conditi
 const removedPlayer = player => ({...player,status:'removed',retrying:false,msg:'登録から削除されたため未実行'});
 const {isConditionResult,isConditionPlayer,summarizeTargets:summarize} = globalThis.WOS_REDEEM_PROTOCOL;
 const wrongId=player=>player.status==='failed'&&/IDまたは王国|ID・王国/.test(String(player.msg||''));
+const KEEP_JOBS = 5;
+const CLEANUP_RETRY_MS = 6 * 60 * 60 * 1000;
 const shouldNotify = job => ['discord','integration'].includes(job.source?.type);
 
 export class RedeemQueue {
@@ -93,6 +95,24 @@ export class RedeemQueue {
     }
     this.setMeta(key,String(Date.now()));
   }
+  // 残す記録は新しい5件。古い記録は、実際の一括交換をもう一度通してから消す（1件ずつ、ほかの交換がない時だけ）。
+  startCleanup() {
+    if (this.rows("SELECT code FROM gift_codes WHERE status IN ('pending','processing') LIMIT 1").length) return;
+    const job = this.rows('SELECT code FROM gift_codes ORDER BY detected_at DESC, rowid DESC LIMIT -1 OFFSET ?',KEEP_JOBS)
+      .reverse().map(row=>this.get(row.code)).find(value=>value.source?.type!=='cleanup'||value.finished_at+CLEANUP_RETRY_MS<=Date.now());
+    if (!job) return;
+    // 交換は成功し履歴の保存だけ残っている人は、送り直さず保存から続ける。
+    job.targets = job.targets.filter(player=>player.status==='recording');
+    job.source = {type:'cleanup'}; job.status = 'pending'; job.started_at = null; job.finished_at = null;
+    job.initialized = false; job.errors = 0; job.error = ''; job.next_at = 0; job.attempt++; job.notification = null;
+    this.sql.exec('UPDATE gift_codes SET stop_requested=0 WHERE code=?',job.code);
+    this.save(job);
+  }
+  // 混雑・結果未確認・中止・通信障害で交換しきれなかった記録は消さず、6時間後にやり直す。
+  cleanupFinished(job) {
+    return job?.source?.type==='cleanup' && terminal.has(job.status) && job.targets.length>0 &&
+      job.targets.every(player=>finishedPlayer.has(player.status)&&player.status!=='unknown'&&!(player.status==='failed'&&player.result?.retry));
+  }
   async submit(code, source, retry = false, acknowledgeUnknown = false) {
     code = normalizeCode(code);
     let job = this.get(code), duplicate = Boolean(job), added = 0;
@@ -162,8 +182,8 @@ export class RedeemQueue {
         this.migrateConditionJobs();
         const code = url.searchParams.get('code');
         if (code) return Response.json({job:this.get(normalizeCode(code))});
-        const jobs = this.rows('SELECT code FROM gift_codes ORDER BY detected_at DESC LIMIT 20').map(r => this.get(r.code));
-        const unresolved=this.rows("SELECT code FROM gift_codes WHERE status IN ('failed','pending','processing')").map(r=>this.get(r.code))
+        const jobs = this.rows('SELECT code FROM gift_codes ORDER BY detected_at DESC, rowid DESC LIMIT ?',KEEP_JOBS).map(r => this.get(r.code));
+        const unresolved=jobs.filter(job=>['failed','pending','processing'].includes(job.status))
           // ID・王国違いは登録の直し待ちなので、ポータルの通知バッジ用の件数には入れない
           .reduce((count,value)=>count+(value.status==='failed'?(value.summary?.failed||0)+(value.summary?.unknown||0)-value.targets.filter(wrongId).length:
             value.targets.filter(player=>!isConditionPlayer(player)&&!wrongId(player)&&(['failed','unknown'].includes(player.status)||(player.retrying&&['pending','sending','recording'].includes(player.status)))).length),0);
@@ -176,6 +196,7 @@ export class RedeemQueue {
         return Response.json({job:this.get(code)});
       }
       if (url.pathname === '/tick') {
+        this.startCleanup();
         await this.wake();
         await this.pollDiscord();
         return Response.json({ok:true});
@@ -287,6 +308,7 @@ export class RedeemQueue {
       }
     } finally {
       this.alarming = false;
+      if (this.cleanupFinished(job)) this.sql.exec('DELETE FROM gift_codes WHERE code=?',job.code);
       await this.ctx.storage.deleteAlarm();
       const due=job?.notification&&['pending','failed'].includes(job.notification.status)?job.notification.next_at:job?.next_at||0;
       await this.wake(Math.max(2200, due-Date.now()));

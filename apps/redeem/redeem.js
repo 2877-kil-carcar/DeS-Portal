@@ -41,6 +41,7 @@
     $('job-conditions').innerHTML=conditions.length?'<h3>条件未達（失敗件数には含みません）</h3>'+conditions.map(p=>`<div class="failure-row condition-row"><strong>${esc(p.name||p.fid||'名前なし')}</strong><span>${esc(p.msg||'交換条件を満たしていません')}</span></div>`).join(''):'';
     render();
   }
+  function forgetJob(){selectedCode='';currentJob=null;$('resumeBtn').hidden=true;results.clear();render();}
   async function refreshJobs() {
     clearTimeout(jobTimer);
     try {
@@ -55,7 +56,9 @@
       $('jobs-list').innerHTML=latest.length?latest.map(job=>{const unresolved=summaryOf(job).failed+summaryOf(job).unknown;return `<button class="secondary" data-job="${esc(job.code)}">${esc(job.code)} · ${esc(statusNames[job.status]||job.status)}${unresolved?` · 要確認 ${unresolved}`:''}</button>`;}).join(' '):'<p class="empty">一括交換の記録はまだありません。</p>';
       const current=latest.find(j=>j.code===selectedCode);
       if(current)showJob(current);
-      else if(selectedCode){const detail=await jobs.get(selectedCode);if(detail.job)showJob(detail.job);}
+      else if(selectedCode){const detail=await jobs.get(selectedCode);if(detail.job)showJob(detail.job);
+        // 表示中の記録が整理で消えたら選択を外す（「交換中」のまま操作できなくなるのを防ぐ）
+        else{running=busy=false;$('job-summary').hidden=true;forgetJob();$('progress').textContent='この記録は、もう一度交換してから整理しました。';}}
       else if(!$('cdk').value&&latest.length){selectedCode=(latest.find(j=>['pending','processing'].includes(j.status))||latest[0]).code;$('cdk').value=selectedCode;showJob(latest.find(j=>j.code===selectedCode));}
     } catch(error) {status('交換状況を取得できません',error.message+' 自動で再接続します。','error');}
     finally {jobTimer=setTimeout(refreshJobs,8000);}
@@ -130,5 +133,5 @@
   $('resumeBtn').addEventListener('click',()=>startServer(true));
   $('adminLoginBtn').addEventListener('click',loginAdmin);$('adminPassword').addEventListener('keydown',event=>{if(event.key==='Enter')loginAdmin();});$('adminLogoutBtn').addEventListener('click',logoutAdmin);renderAdmin();
   $('jobs-list').addEventListener('click',event=>{const button=event.target.closest('[data-job]');if(!button)return;selectedCode=button.dataset.job;$('cdk').value=selectedCode;refreshJobs();});
-  $('stopBtn').addEventListener('click',async()=>{if(serverBatch){try{await jobs.cancel(selectedCode);await refreshJobs();}catch(error){status('中止を受け付けられませんでした',error.message,'error');}return;}stop=true;controls();$('progress').textContent='中止を受け付けました。送信中の1件があれば完了を待ちます。';});$('cdk').addEventListener('input',()=>{selectedCode='';currentJob=null;$('resumeBtn').hidden=true;results.clear();render();});$('search').addEventListener('input',render);$('retry').addEventListener('click',connect);addEventListener('beforeunload',event=>{if(running&&!serverBatch){event.preventDefault();event.returnValue='';}});connect();
+  $('stopBtn').addEventListener('click',async()=>{if(serverBatch){try{await jobs.cancel(selectedCode);await refreshJobs();}catch(error){status('中止を受け付けられませんでした',error.message,'error');}return;}stop=true;controls();$('progress').textContent='中止を受け付けました。送信中の1件があれば完了を待ちます。';});$('cdk').addEventListener('input',forgetJob);$('search').addEventListener('input',render);$('retry').addEventListener('click',connect);addEventListener('beforeunload',event=>{if(running&&!serverBatch){event.preventDefault();event.returnValue='';}});connect();
 })();

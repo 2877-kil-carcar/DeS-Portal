@@ -49,5 +49,9 @@ async function scenario(unavailable=false){
   assert.equal(badges.at(-1),0);assert.equal(node('resumeBtn').hidden,true);
   assert.ok(node('progress').textContent.includes('2/2人'));assert.ok(node('job-summary-counts').textContent.includes('登録削除1（未実行）'));
   assert.ok(!node('job-failures').innerHTML.includes('削除済みの人'));assert.ok(!node('jobs-list').innerHTML.includes('要確認'));
+  // The server deletes an old record while it is on screen: the controls must unlock.
+  current={...current,status:'processing'};await [...timers.values()].find(t=>t.ms===8000).fn();assert.equal(node('startBtn').disabled,true);
+  current=null;await [...timers.values()].find(t=>t.ms===8000).fn();
+  assert.equal(node('startBtn').disabled,false);assert.equal(node('stopBtn').disabled,true);assert.equal(node('job-summary').hidden,true);assert.ok(node('progress').textContent.includes('整理しました'));
 }
 (async()=>{await scenario();await scenario(true);console.log('PASS shared server UI: submit, live results, stop, retry, uncertain-result confirmation, fail-closed on unavailable server');})().catch(error=>{console.error(error);process.exitCode=1;});
