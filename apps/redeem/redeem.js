@@ -10,7 +10,7 @@
   const results=new Map();
   const jobs=globalThis.WOS_REDEEM_JOBS;
   const {isConditionPlayer,summarizeTargets}=globalThis.WOS_REDEEM_PROTOCOL;
-  let serverBatch=false,jobTimer=null,selectedCode='',currentJob=null;
+  let serverBatch=false,jobTimer=null,historyTimer=null,recentJobs=[],selectedCode='',currentJob=null;
   const statusNames={pending:'待機中',processing:'交換中',completed:'完了',failed:'要確認',cancelled:'中止',expired:'受付終了',invalid:'無効なコード'};
   const summaryOf=job=>summarizeTargets(job?.targets||[],!['pending','processing'].includes(job?.status));
   const wrongId=p=>p.status==='failed'&&/IDまたは王国|ID・王国/.test(p.msg||'');
@@ -46,7 +46,7 @@
     clearTimeout(jobTimer);
     try {
       const response=await jobs.list();
-      const latest=response.jobs||[];
+      const latest=recentJobs=response.jobs||[];renderRecent();
       // ID・王国違いはポータルの通知バッジに数えない。新しい中継は除外済みの件数を返す（wrongIdExcluded）。古い中継のときだけ直近20件分をここで引く
       const wrongIds=response.wrongIdExcluded?0:latest.reduce((count,job)=>count+(job.targets||[]).filter(wrongId).length,0);
       notifyShell(Math.max(0,(Number.isFinite(Number(response.unresolved))?Number(response.unresolved):latest.reduce((count,job)=>count+(['pending','processing'].includes(job.status)?0:summaryOf(job).failed+summaryOf(job).unknown),0))-wrongIds));
@@ -90,13 +90,15 @@
   function logoutAdmin(){isAdmin=false;$('adminUsername').value='';$('adminPassword').value='';renderAdmin();render();}
   function controls(){$('startBtn').disabled=!connected||!directApi||busy||preview;for(const id of ['addBtn','newFid','newKid','newName'])$(id).disabled=!connected||busy||preview;$('retry').disabled=busy||preview;$('cdk').disabled=running;$('stopBtn').disabled=!running||stop;}
   function renderRecent(){
-    const recent=Object.entries(state.history||{}).map(([cdk,records])=>{
+    const recent=serverBatch?recentJobs.map(job=>({cdk:job.code,at:new Date(job.finished_at||job.detected_at).toLocaleString('ja-JP')})):Object.entries(state.history||{}).map(([cdk,records])=>{
       const values=Object.values(records||{}),latest=values.reduce((best,item)=>!best.at&&best.atMillis===undefined||Number(item.atMillis||Date.parse(item.at||'')||0)>Number(best.atMillis||Date.parse(best.at||'')||0)?item:best,{});
       return {cdk,at:String(latest.at||''),atMillis:Number(latest.atMillis||Date.parse(latest.at||'')||0)};
     }).filter(item=>item.cdk).sort((a,b)=>b.atMillis-a.atMillis||b.at.localeCompare(a.at,'ja')).slice(0,5);
     $('recent-list').innerHTML=recent.length?recent.map(item=>`<div class="recent-code"><strong>${esc(item.cdk)}</strong><time>${esc(item.at||'日時記録なし')}</time></div>`).join(''):'<p class="empty">交換履歴はまだありません。</p>';
   }
   function render(){
+    // 入力が落ち着いたら、そのコードの受取履歴だけを読む（同じコードなら何もしない）
+    clearTimeout(historyTimer);if(connected&&!preview)historyTimer=setTimeout(()=>cloud.watchCode($('cdk').value.trim()).catch(()=>{}),500);
     $('count').textContent=state.players.length+'人';
     const query=$('search').value.trim().toLowerCase(),done=state.history[$('cdk').value.trim()]||{},players=state.players.filter(player=>[player.name,player.fid,player.kid].join(' ').toLowerCase().includes(query));
     $('list').innerHTML=players.map(player=>{const result=results.get(player.fid)||(done[player.fid]?{cls:'muted',msg:'記録済：'+done[player.fid].msg}:null),disabled=busy||!connected?'disabled':'',actions=isAdmin?`<div class="player-actions"><button class="secondary" data-action="rename" data-id="${esc(player.fid)}" ${disabled}>名前編集</button><button class="secondary" data-action="kingdom" data-id="${esc(player.fid)}" ${disabled}>王国変更</button><button class="secondary danger" data-action="delete" data-id="${esc(player.fid)}" ${disabled}>削除</button></div>`:'';return `<article class="player"><h3>${esc(player.name||'名前なし')}</h3><div class="player-meta">ID ${esc(player.fid)} · 王国 ${esc(player.kid||state.kingdom)}</div><p class="player-result ${result?.cls||'muted'}">${esc(result?.msg||'未実行')}</p>${actions}</article>`;}).join('')||'<p class="empty">'+(state.players.length?'検索に一致するプレイヤーがいません。':'登録プレイヤーがいません。')+'</p>';renderRecent();controls();
@@ -123,7 +125,7 @@
   }));
   $('startBtn').addEventListener('click',async()=>{
     if(serverBatch)return startServer();
-    if(busy||!connected||!directApi||preview)return;const cdk=$('cdk').value.trim();if(!cdk){$('cdk').focus();return;}const done=state.history[cdk]||{},targets=state.players.filter(player=>!done[player.fid]);
+    if(busy||!connected||!directApi||preview)return;const cdk=$('cdk').value.trim();if(!cdk){$('cdk').focus();return;}busy=true;controls();try{await cloud.watchCode(cdk);}catch{return;}finally{busy=false;controls();}const done=state.history[cdk]||{},targets=state.players.filter(player=>!done[player.fid]);
     if(!targets.length){$('progress').textContent=state.players.length?'全員分が記録済みです。':'先にプレイヤーを登録してください。';return;}if(!confirm(`コード「${cdk}」を ${targets.length}人へ送信して交換しますか？\n受取済み ${state.players.length-targets.length}人はスキップします。`))return;
     busy=running=true;stop=false;results.clear();render();let success=0,failed=0,condition=0,aborted=false;$('batch-progress').max=targets.length;$('batch-progress').value=0;
     try{for(let index=0;index<targets.length&&!stop;index++){const player=targets[index];$('progress').textContent=`${index+1}/${targets.length} 人目を交換中…`;results.set(player.fid,{cls:'muted',msg:'交換中…'});render();let result;for(let attempt=0;attempt<3;attempt++){if(stop)break;result=await directApi.redeem(player.fid,player.kid||state.kingdom,cdk);if(!result.retry||attempt===2)break;results.set(player.fid,{cls:'warn',msg:result.msg+'（再試行待ち）'});render();for(let tick=0;tick<10&&!stop;tick++)await sleep(500);}if(!result)break;const unmet=globalThis.WOS_REDEEM_PROTOCOL.isConditionResult(result);results.set(player.fid,{cls:result.done?'ok':unmet?'muted':'ng',msg:result.msg||'結果不明'});if(result.done){success++;await cloud.recordHistory(cdk,player.fid,result);}else if(unmet)condition++;else failed++;$('batch-progress').value=index+1;render();if(result.bad_cdk){stop=true;status('コードを確認してください',result.msg,'error');break;}if(index+1<targets.length&&!stop)await sleep(2200);}}

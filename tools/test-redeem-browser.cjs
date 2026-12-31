@@ -7,7 +7,7 @@ const mock=`
 window.qa={badges:[],calls:[],state:{kingdom:'2856',players:[{fid:'123',name:'成功した人'},{fid:'456',name:'条件未達の人'},{fid:'789',name:'混雑した人'},{fid:'999',name:'あとから追加した人'}],history:{}},
 current:{code:'MOBILE123',status:'failed',summary:{total:3,success:1,failed:2,unknown:0},targets:[{fid:'123',name:'成功した人',status:'done',msg:'交換成功'},{fid:'456',name:'条件未達の人',status:'failed',msg:'交換条件を満たしていません',result:{err_code:40017}},{fid:'789',name:'混雑した人',status:'failed',msg:'サーバービジー'}]}};
 const nativeTimeout=window.setTimeout;window.setTimeout=(fn,ms,...args)=>ms===8000?(qa.poll=fn,-1):nativeTimeout(fn,ms,...args);
-window.WOS_REDEEM_CLOUD={connect:async(_old,onState)=>onState(qa.state)};
+window.WOS_REDEEM_CLOUD={connect:async(_old,onState)=>onState(qa.state),watchCode:async()=>{}};
 window.WOS_REDEEM_API={redeem:async()=>{throw Error('A browser must not directly exchange a gift')},checkPlayer:async()=>({ok:true})};
 window.WOS_REDEEM_JOBS={available:async()=>true,list:async()=>({jobs:[qa.current]}),get:async()=>({job:qa.current}),start:async(code,retry,ack)=>{
 qa.calls.push({code,retry,ack});qa.current={...qa.current,status:'pending',targets:[...qa.current.targets,{fid:'999',name:'あとから追加した人',status:'pending'}]};return {job:qa.current,added:1,duplicate:true};}};

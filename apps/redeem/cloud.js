@@ -13,7 +13,7 @@
   const playersRef = db.collection('redeemPlayers');
   const historyRef = db.collection('redeemHistory');
   const migrationRef = db.collection('redeemMeta').doc('local-v1');
-  let players = [], history = {}, stopPlayers = null, stopHistory = null, onState = () => {};
+  let players = [], history = {}, stopPlayers = null, stopHistory = null, watched = null, watching = null, onState = () => {}, onFail = () => {};
 
   function normalizedPlayer(value) {
     return {fid: String(value.fid || ''), kid: String(value.kid || '2856'), name: String(value.name || '').slice(0, 100)};
@@ -50,12 +50,20 @@
   }
 
   async function connect(localState, callback, onError) {
-    onState = callback;
+    onState = callback; onFail = onError;
     await auth.signInAnonymously();
     await migrate(localState || {players: [], history: {}});
-    stopPlayers?.(); stopHistory?.();
+    stopPlayers?.(); stopHistory?.(); stopHistory = null; watched = null; history = {};
     stopPlayers = playersRef.onSnapshot(snapshot => { players = snapshot.docs.map(item => normalizedPlayer(item.data())); emit(); }, onError);
-    stopHistory = historyRef.onSnapshot(snapshot => { rebuildHistory(snapshot); emit(); }, onError);
+  }
+  // 履歴は全件（数千件）を読まず、指定したコードの分だけ読む。Firestoreの1日の読み取り上限を使い切らないため。
+  function watchCode(cdk) {
+    if (cdk === watched) return watching;
+    stopHistory?.(); stopHistory = null; watched = cdk; history = {};
+    return watching = !cdk ? Promise.resolve() : new Promise((resolve, reject) => {
+      stopHistory = historyRef.where('cdk', '==', cdk).onSnapshot(snapshot => { rebuildHistory(snapshot); emit(); resolve(); },
+        error => { watched = null; onFail(error); reject(error); });
+    });
   }
   async function setPlayer(value) {
     const player = normalizedPlayer(value);
@@ -69,5 +77,5 @@
     if (!auth.currentUser) throw Error('共有登録に接続してから実行してください。');
     return auth.currentUser.getIdToken();
   }
-  window.WOS_REDEEM_CLOUD = {connect, setPlayer, deletePlayer, recordHistory, getIdToken};
+  window.WOS_REDEEM_CLOUD = {connect, watchCode, setPlayer, deletePlayer, recordHistory, getIdToken};
 })();

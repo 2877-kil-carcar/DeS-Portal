@@ -8,6 +8,7 @@ let signIns = 0;
 const store = name => stores.get(name) || (stores.set(name, new Map()), stores.get(name));
 const snapshot = name => ({docs:[...store(name).entries()].map(([id,value]) => ({id,data:()=>value})), empty:store(name).size===0});
 const notify = name => (listeners.get(name) || []).forEach(fn => fn(snapshot(name)));
+let fullHistoryReads = 0;
 
 function collection(name) {
   return {
@@ -19,7 +20,9 @@ function collection(name) {
       };
     },
     limit(){ return {get:async()=>snapshot(name)}; },
-    onSnapshot(next){ const list=listeners.get(name)||[]; list.push(next); listeners.set(name,list); next(snapshot(name)); return ()=>listeners.set(name,list.filter(fn=>fn!==next)); }
+    where(field,op,value){ assert.equal(op,'=='); const only=snap=>({docs:snap.docs.filter(d=>d.data()[field]===value)});
+      return {onSnapshot(next){const fn=snap=>next(only(snap));listeners.set(name,[...(listeners.get(name)||[]),fn]);fn(snapshot(name));return ()=>listeners.set(name,listeners.get(name).filter(f=>f!==fn));}}; },
+    onSnapshot(next){ if(name==='redeemHistory')fullHistoryReads++; const list=listeners.get(name)||[]; list.push(next); listeners.set(name,list); next(snapshot(name)); return ()=>listeners.set(name,list.filter(fn=>fn!==next)); }
   };
 }
 const db = {
@@ -55,9 +58,15 @@ const cloud = context.window.WOS_REDEEM_CLOUD;
   assert.equal(latest.players.length,3);
   await cloud.deletePlayer('1002');
   assert.equal(latest.players.length,2);
+  await cloud.watchCode('CODE2');assert.equal(JSON.stringify(latest.history),'{}');
   await cloud.recordHistory('CODE2','1003',{msg:'ALREADY RECEIVED'});
   assert.equal(latest.history.CODE2['1003'].msg,'ALREADY RECEIVED');
   assert.equal(typeof latest.history.CODE2['1003'].atMillis,'number');
+  await cloud.watchCode('CODE1');assert.deepEqual(Object.keys(latest.history),['CODE1']);
+  assert.equal(listeners.get('redeemHistory').length,1,'the previous code is no longer watched');
+  assert.equal(cloud.watchCode('CODE1'),cloud.watchCode('CODE1'));assert.equal(listeners.get('redeemHistory').length,1);
+  await cloud.watchCode('');assert.equal(listeners.get('redeemHistory').length,0);
+  assert.equal(fullHistoryReads,0,'never read the whole history');
 
   await cloud.connect({players:[{fid:'9999',kid:'1',name:'復活させない'}],history:{}}, state=>{latest=state;}, error=>{throw error;});
   assert.equal(signIns,2);

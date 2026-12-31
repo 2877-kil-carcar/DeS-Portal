@@ -1,7 +1,7 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
 const protocolContext={};vm.runInNewContext(fs.readFileSync('apps/redeem/protocol.js','utf8'),protocolContext);
 async function scenario(unavailable=false){
-  const nodes=new Map(),timers=new Map(),calls=[],badges=[];let serial=0,current=null;
+  const nodes=new Map(),timers=new Map(),calls=[],badges=[],watched=[];let serial=0,current=null;
   const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:'',disabled:false,hidden:true,handlers:{},addEventListener(k,fn){this.handlers[k]=fn;},focus(){}});return nodes.get(id);};
   const state={players:[{fid:'123',kid:'1',name:'sample'}],history:{},kingdom:'1'};
   const queue={
@@ -15,13 +15,14 @@ async function scenario(unavailable=false){
     WOS_REDEEM_JOBS:queue,
     WOS_REDEEM_PROTOCOL:protocolContext.WOS_REDEEM_PROTOCOL,parent:{postMessage:message=>badges.push(message.count)},
     WOS_REDEEM_API:{redeem:async()=>{throw Error('browser exchange must not run in server mode');},checkPlayer:async()=>({ok:true})},
-    WOS_REDEEM_CLOUD:{connect:async(_old,onState)=>onState(state),recordHistory:async()=>{throw Error('server must save the result');}}
+    WOS_REDEEM_CLOUD:{connect:async(_old,onState)=>onState(state),watchCode:async code=>{watched.push(code);},recordHistory:async()=>{throw Error('server must save the result');}}
   };
   vm.runInNewContext(fs.readFileSync('apps/redeem/redeem.js','utf8'),context);
   for(let i=0;i<10;i++)await new Promise(setImmediate);
   if(unavailable){assert.equal(node('startBtn').disabled,true);assert.equal(calls.length,0);return;}
   assert.equal(node('startBtn').disabled,false);node('cdk').value='ABC123';await node('startBtn').handlers.click();
   assert.deepEqual(calls[0],['start','ABC123',false,false]);assert.equal(node('stopBtn').disabled,false);
+  await [...timers.values()].filter(t=>t.ms===500).at(-1).fn();assert.equal(watched.at(-1),'ABC123');assert.ok(node('recent-list').innerHTML.includes('ABC123'));
   await node('stopBtn').handlers.click();assert.deepEqual(calls[1],['cancel','ABC123']);assert.equal(node('resumeBtn').hidden,true);
   current={...current,status:'failed',summary:{total:1,success:0,failed:1,unknown:0},targets:[{fid:'123',name:'sample',status:'failed',msg:'サーバービジー'}]};
   await [...timers.values()].find(t=>t.ms===8000).fn();assert.equal(node('resumeBtn').hidden,false);assert.equal(node('resumeBtn').textContent,'失敗した1人だけ再実行');
